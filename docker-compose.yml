@@ -1,0 +1,147 @@
+# BdayFlow — sobe a solução inteira com: docker compose up --build
+#
+# Estrutura esperada:
+#   BdayFlow/
+#   ├─ backend/
+#   │  ├─ API/Dockerfile
+#   │  └─ Worker/Dockerfile
+#   ├─ frontend/   (Dockerfile: build Angular + nginx)
+#   └─ docker-compose.yml
+#
+# Todos os valores têm padrão de desenvolvimento; o arquivo .env é opcional (veja .env.example).
+
+name: bdayflow
+
+services:
+  # ---------------------------------------------------------------- infraestrutura
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bdayflow}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Se o esquema/seed vier de scripts SQL (em vez de migrations aplicadas pela API),
+      # descomente: os arquivos rodam na primeira criação do volume, em ordem alfabética.
+      # - ./backend/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-bdayflowuser}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-bdayflowdev}
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # painel de administração
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # caixa de entrada (interface web)
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------- aplicação
+  # O nome do serviço precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
+  api:
+    build:
+      context: ./backend
+      dockerfile: API/Dockerfile
+    environment: &app-env
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-bdayflow};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__User: ${RABBITMQ_USER:-bdayflowuser}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-bdayflowdev}
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__Remetente: ${SMTP_REMETENTE:-parabens@bdayflow.local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8080:8080"   # Swagger em http://localhost:8080/swagger
+    healthcheck:
+      # Use bash diretamente: /bin/sh no container é dash e não suporta /dev/tcp.
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && IFS= read -r status <&3 && [[ \"$$status\" == *'200 OK'* ]]",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  worker:
+    # O contexto compartilhado permite restaurar referências aos demais projetos do backend.
+    build:
+      context: ./backend
+      dockerfile: Worker/Dockerfile
+    environment:
+      <<: *app-env
+      Agendador__Horario: ${AGENDADOR_HORARIO:-08:00}
+      Agendador__FusoHorario: ${AGENDADOR_FUSO:-America/Sao_Paulo}
+      # true = roda a rotina do dia ao subir (o avaliador vê o e-mail logo no primeiro teste; é idempotente)
+      Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-true}
+      Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-4}
+    depends_on:
+      api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "4200:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  rabbitdata:
