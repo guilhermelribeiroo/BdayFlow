@@ -14,9 +14,9 @@ internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviado
         DateOnly dataReferencia,
         CancellationToken cancellationToken)
     {
-        var host = configuration["Smtp:Host"] ?? "localhost";
-        var portText = configuration["Smtp:Port"] ?? "1025";
-        var remetente = configuration["Smtp:Remetente"] ?? "parabens@bdayflow.local";
+        var host = ObterObrigatorio("Smtp:Host");
+        var portText = ObterObrigatorio("Smtp:Port");
+        var remetente = ObterObrigatorio("Smtp:Remetente");
 
         if (!int.TryParse(portText, out var port) || port is < 1 or > 65535)
             throw new InvalidOperationException($"A porta SMTP '{portText}' é inválida.");
@@ -52,5 +52,14 @@ internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviado
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         await cliente.SendMailAsync(mensagem, timeout.Token);
+    }
+
+    private string ObterObrigatorio(string chave)
+    {
+        var valor = configuration[chave];
+        if (string.IsNullOrWhiteSpace(valor))
+            throw new InvalidOperationException(
+                $"A configuração '{chave}' é obrigatória para o envio de e-mail.");
+        return valor;
     }
 }

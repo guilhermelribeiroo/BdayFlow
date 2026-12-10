@@ -56,7 +56,27 @@ body {
 .acoes { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
 .resumo { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; dt { font-weight: 600; } dd { margin: 0; } }
 
+@media (max-width: 768px) {
+  .cabecalho-pagina h1 { font-size: 1.3rem; }
+  .acoes { justify-content: stretch; }
+  .acoes .p-button { flex: 1 1 auto; }
+}
+
 @media (max-width: 640px) {
   .conteudo { padding: 0.75rem; }
-  .topo { gap: 0.75rem; }
+
+  .topo { gap: 0.5rem 1rem; padding: 0.6rem 0.75rem; }
+  .topo nav { width: 100%; gap: 1rem; }
+
+  .painel { padding: 0.75rem; }
+  .cabecalho-pagina { flex-direction: column; align-items: stretch; }
+
+  /* Formulários e filtros passam a uma coluna para não espremer os campos. */
+  .filtros, .grade-form { grid-template-columns: 1fr; }
+
+  .acoes { flex-direction: column-reverse; }
+  .acoes .p-button { width: 100%; }
+
+  .resumo { grid-template-columns: 1fr; gap: 0.15rem; }
+  .resumo dt { margin-top: 0.5rem; }
 }

@@ -19,7 +19,7 @@ internal sealed record ConfiguracaoWorker(
         var fusoId = configuration["Agendador:FusoHorario"] ?? "America/Sao_Paulo";
         var fuso = ObterFuso(fusoId);
 
-        var executarTexto = configuration["Agendador:ExecutarNaInicializacao"] ?? "false";
+        var executarTexto = configuration["Agendador:ExecutarNaInicializacao"] ?? "true";
         if (!bool.TryParse(executarTexto, out var executarNaInicializacao))
             throw new InvalidOperationException(
                 "Agendador:ExecutarNaInicializacao deve ser true ou false.");
