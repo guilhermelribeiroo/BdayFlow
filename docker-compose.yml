@@ -13,7 +13,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Se o esquema/seed vier de scripts SQL (em vez de migrations aplicadas pela API),
-      # descomente: os arquivos rodam na primeira criaAAï¿½o do volume, em ordem alfabActica.
+      # descomente: os arquivos rodam na primeira cria os arquivos na primeira subida do volume, em ordem alfabetica.
       # - ./backend/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -28,7 +28,7 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-bdayflowdev}
     ports:
       - "5672:5672"     # AMQP
-      - "15672:15672"   # painel de administraAAï¿½o
+      - "15672:15672"   # painel de administracao
     volumes:
       - rabbitdata:/var/lib/rabbitmq
     healthcheck:
@@ -49,8 +49,8 @@ services:
       timeout: 5s
       retries: 10
 
-  # ---------------------------------------------------------------- aplicaAAï¿½o
-  # O nome do serviAo precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
+  # ---------------------------------------------------------------- aplicacao
+   # O nome do servico precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
   api:
     build:
       context: ./backend
@@ -74,7 +74,7 @@ services:
     ports:
       - "8080:8080"   # Swagger em http://localhost:8080/swagger
     healthcheck:
-      # Use bash diretamente: /bin/sh no container Ac dash e nAï¿½o suporta /dev/tcp.
+      # Use bash diretamente: /bin/sh no container Ac dash e nAÃƒÂ¯Ã‚Â¿Ã‚Â½o suporta /dev/tcp.
       test:
         [
           "CMD",
@@ -88,7 +88,7 @@ services:
       start_period: 15s
 
   worker:
-    # O contexto compartilhado permite restaurar referAï¿½ncias aos demais projetos do backend.
+    # O contexto compartilhado permite restaurar referAÃƒÂ¯Ã‚Â¿Ã‚Â½ncias aos demais projetos do backend.
     build:
       context: ./backend
       dockerfile: Worker/Dockerfile
@@ -96,11 +96,11 @@ services:
       <<: *app-env
       Agendador__Horario: ${AGENDADOR_HORARIO:-08:00}
       Agendador__FusoHorario: ${AGENDADOR_FUSO:-America/Sao_Paulo}
-      # true = roda a rotina do dia ao subir (o avaliador vAï¿½ o e-mail logo no primeiro teste; Ac idempotente)
+      # true = roda a rotina do dia ao subir (o avaliador vAÃƒÂ¯Ã‚Â¿Ã‚Â½ o e-mail logo no primeiro teste; Ac idempotente)
       Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-true}
       Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-4}
-      # confirmaÃ§Ã£o pÃ³s-SMTP (Mailpit) para evitar reenvio quando o processo cai apÃ³s o aceite SMTP
-      Mailpit__BaseUrl: http://mailpit:8025
+      # confirmaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o pÃƒÆ’Ã‚Â³s-SMTP (Mailpit) para evitar reenvio quando o processo cai apÃƒÆ’Ã‚Â³s o aceite SMTP
+      Mailpit__BaseUrl: ${MAILPIT_BASE_URL:-http://mailpit:8025}
     depends_on:
       api:
         condition: service_healthy
