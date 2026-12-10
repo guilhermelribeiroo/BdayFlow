@@ -13,7 +13,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Se o esquema/seed vier de scripts SQL (em vez de migrations aplicadas pela API),
-      # descomente: os arquivos rodam na primeira criaAA�o do volume, em ordem alfabActica.
+      # descomente: os arquivos rodam na primeira criaAA�o do volume, em ordem alfabActica.
       # - ./backend/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -28,7 +28,7 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-bdayflowdev}
     ports:
       - "5672:5672"     # AMQP
-      - "15672:15672"   # painel de administraAA�o
+      - "15672:15672"   # painel de administraAA�o
     volumes:
       - rabbitdata:/var/lib/rabbitmq
     healthcheck:
@@ -49,8 +49,8 @@ services:
       timeout: 5s
       retries: 10
 
-  # ---------------------------------------------------------------- aplicaAA�o
-  # O nome do serviAo precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
+  # ---------------------------------------------------------------- aplicaAA�o
+  # O nome do serviAo precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
   api:
     build:
       context: ./backend
