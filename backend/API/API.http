@@ -1,0 +1,33 @@
+@BdayFlow_HostAddress = http://localhost:5079
+
+### Saúde da aplicação e do banco
+GET {{BdayFlow_HostAddress}}/health
+
+### Cadastrar usuário
+POST {{BdayFlow_HostAddress}}/api/v1/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Ana",
+  "sobrenome": "Silva",
+  "email": "ana.silva@exemplo.com",
+  "genero": "Feminino",
+  "dataNascimento": "1990-05-20",
+  "enderecos": [
+    {
+      "cep": "89010000",
+      "logradouro": "Rua XV de Novembro",
+      "numero": "100",
+      "complemento": "Sala 2",
+      "bairro": "Centro",
+      "cidade": "Blumenau",
+      "uf": "SC",
+      "principal": true
+    }
+  ]
+}
+
+### Obter usuário por id
+GET {{BdayFlow_HostAddress}}/api/v1/usuarios/1
+
+###
