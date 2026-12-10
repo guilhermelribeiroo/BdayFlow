@@ -2,6 +2,7 @@
 using System.Text.Json;
 using BdayFlow.Application.Rotinas;
 using BdayFlow.Infrastructure.Messaging.Outbox;
+using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Worker.Health;
 using BdayFlow.Worker.Servicos;
 using Microsoft.Extensions.Configuration;
@@ -49,7 +50,7 @@ internal sealed class ConsumidorExecucoesAniversariantes(
                 ["CorrelationId"] = correlationId,
                 ["Fila"] = FilasAniversariantes.Execucoes
             });
-            using var atividade = IniciarAtividade("rabbitmq.consume execucoes", correlationId);
+            using var atividade = IniciarAtividade("rabbitmq.consume execucoes", correlationId, FilasAniversariantes.Execucoes);
 
             SolicitarExecucaoAniversariantes? mensagem;
             try
@@ -164,17 +165,26 @@ internal sealed class ConsumidorExecucoesAniversariantes(
         return null;
     }
 
-    private static Activity? IniciarAtividade(string nome, string? correlationId)
+    private static Activity? IniciarAtividade(string nome, string? correlationId, string fila)
     {
-        var atividade = new Activity(nome);
-        if (!string.IsNullOrWhiteSpace(correlationId))
+        ActivityContext parent = default;
+        var temPai = !string.IsNullOrWhiteSpace(correlationId) &&
+                     ActivityContext.TryParse(correlationId, null, out parent);
+        var atividade = temPai
+            ? BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer, parent)
+            : BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer);
+
+        if (atividade is not null)
         {
-            if (ActivityContext.TryParse(correlationId, null, out var contextoPai))
-                atividade.SetParentId(contextoPai.TraceId, contextoPai.SpanId, contextoPai.TraceFlags);
-            else
-                atividade.SetParentId(correlationId);
+            atividade.SetTag("messaging.system", "rabbitmq");
+            atividade.SetTag("messaging.destination", fila);
+            if (!string.IsNullOrWhiteSpace(correlationId))
+                atividade.SetTag("messaging.correlation_id", correlationId);
         }
-        atividade.Start();
+
+        if (!temPai && !string.IsNullOrWhiteSpace(correlationId))
+            atividade?.SetTag("correlation.id", correlationId);
+
         return atividade;
     }
 }

@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿using System.Diagnostics;
+using System.Text;
+using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -51,6 +53,12 @@ public sealed class ProcessadorOutbox(
         foreach (var mensagem in pendentes)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var atividade = BdayFlowDiagnostics.ActivitySource.StartActivity("outbox.publish", ActivityKind.Producer);
+            atividade?.SetTag("messaging.system", "rabbitmq");
+            atividade?.SetTag("messaging.destination", mensagem.Fila);
+            atividade?.SetTag("messaging.message.id", mensagem.Id.ToString());
+            atividade?.SetTag("messaging.correlation_id", mensagem.CorrelationId);
+            atividade?.SetTag("messaging.message.type", mensagem.Tipo);
 
             try
             {
@@ -62,6 +70,9 @@ public sealed class ProcessadorOutbox(
 
                 mensagem.MarcarProcessada(relogio.GetUtcNow().UtcDateTime);
                 publicadas++;
+                BdayFlowDiagnostics.OutboxPublicadas.Add(1,
+                    new KeyValuePair<string, object?>("fila", mensagem.Fila),
+                    new KeyValuePair<string, object?>("tipo", mensagem.Tipo));
                 logger.LogInformation(
                     "Mensagem outbox {MensagemId} ({Tipo}) publicada na fila {Fila}. CorrelationId={CorrelationId}.",
                     mensagem.Id,
@@ -77,6 +88,10 @@ public sealed class ProcessadorOutbox(
             {
                 falhas++;
                 mensagem.RegistrarFalha(ex.Message);
+                BdayFlowDiagnostics.OutboxFalhas.Add(1,
+                    new KeyValuePair<string, object?>("fila", mensagem.Fila),
+                    new KeyValuePair<string, object?>("tipo", mensagem.Tipo));
+                atividade?.SetStatus(ActivityStatusCode.Error, ex.Message);
                 logger.LogError(
                     ex,
                     "Falha ao publicar mensagem outbox {MensagemId} ({Tipo}) na fila {Fila} (tentativa {Tentativas}). CorrelationId={CorrelationId}.",

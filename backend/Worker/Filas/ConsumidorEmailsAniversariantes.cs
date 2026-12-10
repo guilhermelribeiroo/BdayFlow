@@ -2,6 +2,7 @@
 using System.Text.Json;
 using BdayFlow.Application.Rotinas;
 using BdayFlow.Infrastructure.Messaging.Outbox;
+using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Worker.Health;
 using BdayFlow.Worker.Servicos;
 using Microsoft.Extensions.Configuration;
@@ -40,7 +41,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
                 ["CorrelationId"] = correlationId,
                 ["Fila"] = FilasAniversariantes.Emails
             });
-            using var atividade = IniciarAtividade("rabbitmq.consume emails", correlationId);
+            using var atividade = IniciarAtividade("rabbitmq.consume emails", correlationId, FilasAniversariantes.Emails);
 
             EnviarEmailAniversariante? mensagem;
             try
@@ -84,6 +85,8 @@ internal sealed class ConsumidorEmailsAniversariantes(
                 if (resultado.Concluido)
                 {
                     canal.BasicAck(entrega.DeliveryTag, multiple: false);
+                    BdayFlowDiagnostics.EmailsProcessados.Add(1,
+                        new KeyValuePair<string, object?>("resultado", resultado.Tentativas == 0 ? "ignorado" : "enviado"));
                     logger.LogInformation(
                         "E-mail de aniversário do usuário {UsuarioId} (Ano={Ano}) concluído ({Resultado}). CorrelationId={CorrelationId}.",
                         mensagem.UsuarioId,
@@ -96,6 +99,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
                 if (resultado.Definitivo)
                 {
                     MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
+                    BdayFlowDiagnostics.EmailsFalhas.Add(1, new KeyValuePair<string, object?>("definitiva", true));
                     logger.LogError(
                         "E-mail do usuário {UsuarioId} (Ano={Ano}) foi enviado para dead-letter após {Tentativas} tentativas. CorrelationId={CorrelationId}.",
                         mensagem.UsuarioId,
@@ -107,6 +111,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
 
                 PublicarRetry(canal, mensagem, resultado.Tentativas, correlationId);
                 canal.BasicAck(entrega.DeliveryTag, multiple: false);
+                BdayFlowDiagnostics.EmailsFalhas.Add(1, new KeyValuePair<string, object?>("definitiva", false));
                 logger.LogWarning(
                     "Falha temporária ao enviar e-mail do usuário {UsuarioId} (Ano={Ano}); tentativa {Tentativa} será repetida com atraso. CorrelationId={CorrelationId}.",
                     mensagem.UsuarioId,
@@ -243,17 +248,27 @@ internal sealed class ConsumidorEmailsAniversariantes(
         return null;
     }
 
-    private static Activity? IniciarAtividade(string nome, string? correlationId)
+    private static Activity? IniciarAtividade(string nome, string? correlationId, string fila)
     {
-        var atividade = new Activity(nome);
-        if (!string.IsNullOrWhiteSpace(correlationId))
+        ActivityContext parent = default;
+        var temPai = !string.IsNullOrWhiteSpace(correlationId) &&
+                     ActivityContext.TryParse(correlationId, null, out parent);
+        var atividade = temPai
+            ? BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer, parent)
+            : BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer);
+
+        if (atividade is not null)
         {
-            if (ActivityContext.TryParse(correlationId, null, out var contextoPai))
-                atividade.SetParentId(contextoPai.TraceId, contextoPai.SpanId, contextoPai.TraceFlags);
-            else
-                atividade.SetParentId(correlationId);
+            atividade.SetTag("messaging.system", "rabbitmq");
+            atividade.SetTag("messaging.destination", fila);
+            if (!string.IsNullOrWhiteSpace(correlationId))
+                atividade.SetTag("messaging.correlation_id", correlationId);
         }
-        atividade.Start();
+
+        // Garante correlation id visível mesmo quando o pai não é W3C (ex.: agendador).
+        if (!temPai && !string.IsNullOrWhiteSpace(correlationId))
+            atividade?.SetTag("correlation.id", correlationId);
+
         return atividade;
     }
 }

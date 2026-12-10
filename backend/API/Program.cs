@@ -1,11 +1,14 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using BdayFlow.API.ErrorHandling;
 using BdayFlow.API.Health;
 using BdayFlow.API.OpenApi;
 using BdayFlow.API.Time;
 using BdayFlow.Application;
 using BdayFlow.Infrastructure;
+using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Infrastructure.Persistence;
+using OpenTelemetry.Trace;
+using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +17,10 @@ builder.Services.AddSingleton<TimeProvider, RelogioBrasil>();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddBdayFlowObservability(builder.Configuration, BdayFlowDiagnostics.ServiceNameApi);
+builder.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddAspNetCoreInstrumentation(o =>
+    o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health")));
+builder.Services.ConfigureOpenTelemetryMeterProvider(m => m.AddAspNetCoreInstrumentation());
 
 builder.Services
     .AddControllers(opcoes =>
