@@ -50,7 +50,7 @@ public sealed class NotificacaoAniversarioConfiguration
             .IsUnique()
             .HasDatabaseName("ux_notificacoes_usuario_ano");
 
-        // Decisão: o histórico é removido junto com o usuário (ver docs/decisoes.md).
+        // Decisão: o histórico é removido junto com o usuário.
         builder.HasOne(x => x.Usuario)
             .WithMany()
             .HasForeignKey(x => x.UsuarioId)
