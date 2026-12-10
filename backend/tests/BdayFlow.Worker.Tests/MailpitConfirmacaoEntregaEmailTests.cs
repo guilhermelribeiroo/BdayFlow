@@ -37,7 +37,7 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
             response.EnsureSuccessStatusCode();
         }
 
-        var confirmacao = CriarConfirmacao();
+        var confirmacao = CriarConfirmacao(environment.MailpitBaseUrl);
         var existe = await confirmacao.JaEntregueAsync(messageId, CancellationToken.None);
 
         Assert.True(existe);
@@ -48,7 +48,7 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
     {
         await environment.ResetMailpitAsync();
 
-        var confirmacao = CriarConfirmacao();
+        var confirmacao = CriarConfirmacao(environment.MailpitBaseUrl);
         var existe = await confirmacao.JaEntregueAsync(
             MensagemAniversario.MessageId(99999, 2026),
             CancellationToken.None);
@@ -56,17 +56,40 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
         Assert.False(existe);
     }
 
-    private MailpitConfirmacaoEntregaEmail CriarConfirmacao()
+    [Fact]
+    public async Task Sem_base_url_configurada_nao_confirma_e_degrada_para_fallback()
+    {
+        var confirmacao = CriarConfirmacao(baseUrl: null);
+        var existe = await confirmacao.JaEntregueAsync(
+            MensagemAniversario.MessageId(1, 2026),
+            CancellationToken.None);
+
+        Assert.False(existe);
+    }
+
+    [Fact]
+    public async Task Mailpit_inacessivel_nao_confirma_e_degrada_para_fallback()
+    {
+        // Porta sem listener: simula Mailpit fora do ar/indisponível.
+        var confirmacao = CriarConfirmacao("http://127.0.0.1:59999");
+        var existe = await confirmacao.JaEntregueAsync(
+            MensagemAniversario.MessageId(1, 2026),
+            CancellationToken.None);
+
+        Assert.False(existe);
+    }
+
+    private static MailpitConfirmacaoEntregaEmail CriarConfirmacao(string? baseUrl)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Mailpit:BaseUrl"] = environment.MailpitBaseUrl
+                ["Mailpit:BaseUrl"] = baseUrl
             })
             .Build();
 
         return new MailpitConfirmacaoEntregaEmail(
-            new HttpClient(),
+            new HttpClient { Timeout = TimeSpan.FromSeconds(2) },
             configuration,
             NullLogger<MailpitConfirmacaoEntregaEmail>.Instance);
     }

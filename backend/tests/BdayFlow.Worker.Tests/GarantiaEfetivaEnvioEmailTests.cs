@@ -79,6 +79,97 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         Assert.Equal(1, totalNoMailpit);
     }
 
+    [Fact]
+    public async Task Mailpit_inacessivel_degrada_para_at_least_once_sem_perda()
+    {
+        await environment.ResetDatabaseAsync();
+
+        var dataReferencia = new DateOnly(2026, 12, 10);
+        var usuario = await CriarUsuarioAsync(dataReferencia);
+
+        var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), TimeZoneInfo.Utc, false, 3);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Mailpit:BaseUrl"] = "http://127.0.0.1:59999" })
+            .Build();
+        var confirmacao = new MailpitConfirmacaoEntregaEmail(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(1) },
+            configuration,
+            NullLogger<MailpitConfirmacaoEntregaEmail>.Instance);
+
+        // 1ª tentativa: SMTP falha de forma ambígua e Mailpit indisponível para confirmar -> registra falha temporária (reentrega possível).
+        var enviadorFalho = new EnviadorSempreFalha();
+        var processador1 = new ProcessadorEmailAniversariante(
+            environment.CreateDbContext(), enviadorFalho, confirmacao, TimeProvider.System, configWorker,
+            NullLogger<ProcessadorEmailAniversariante>.Instance);
+        var r1 = await processador1.ProcessarAsync(usuario.Id, dataReferencia, CancellationToken.None);
+        Assert.False(r1.Concluido);
+        Assert.False(r1.Definitivo);
+
+        // 2ª tentativa: SMTP aceita -> envio concluído (at-least-once, sem perda).
+        var enviadorOk = new ContadorEnvio();
+        var processador2 = new ProcessadorEmailAniversariante(
+            environment.CreateDbContext(), enviadorOk, confirmacao, TimeProvider.System, configWorker,
+            NullLogger<ProcessadorEmailAniversariante>.Instance);
+        var r2 = await processador2.ProcessarAsync(usuario.Id, dataReferencia, CancellationToken.None);
+        Assert.True(r2.Concluido);
+        Assert.Equal(1, enviadorOk.Chamadas);
+
+        await using var verificacao = environment.CreateDbContext();
+        var persistida = await verificacao.Notificacoes.AsNoTracking().SingleAsync();
+        Assert.Equal(StatusNotificacao.Enviado, persistida.Status);
+        Assert.Equal(2, persistida.Tentativas);
+    }
+
+    [Fact]
+    public async Task Reprocessamento_concorrente_com_message_id_ja_aceito_nao_duplica_no_mailpit()
+    {
+        await environment.ResetDatabaseAsync();
+        await environment.ResetMailpitAsync();
+
+        var dataReferencia = new DateOnly(2026, 12, 10);
+        var usuario = await CriarUsuarioAsync(dataReferencia);
+        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
+        await InserirMensagemNoMailpitAsync(usuario, dataReferencia);
+
+        // Tentativa pendente já registrada (queda antes de confirmar no banco).
+        await using (var db = environment.CreateDbContext())
+        {
+            var notificacao = NotificacaoAniversario.Criar(usuario.Id, dataReferencia);
+            notificacao.IniciarTentativa();
+            db.Notificacoes.Add(notificacao);
+            await db.SaveChangesAsync();
+        }
+
+        var enviador = new ContadorEnvio();
+        var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), TimeZoneInfo.Utc, false, 3);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Mailpit:BaseUrl"] = environment.MailpitBaseUrl })
+            .Build();
+
+        Task<ResultadoEnvioAniversario> Rodar() =>
+            new ProcessadorEmailAniversariante(
+                environment.CreateDbContext(),
+                enviador,
+                new MailpitConfirmacaoEntregaEmail(new HttpClient(), configuration, NullLogger<MailpitConfirmacaoEntregaEmail>.Instance),
+                TimeProvider.System,
+                configWorker,
+                NullLogger<ProcessadorEmailAniversariante>.Instance)
+            .ProcessarAsync(usuario.Id, dataReferencia, CancellationToken.None);
+
+        // Duas "instâncias" reprocessando a mesma entrega em paralelo.
+        var resultados = await Task.WhenAll(Rodar(), Rodar());
+
+        Assert.All(resultados, r => Assert.True(r.Concluido));
+        Assert.Equal(0, enviador.Chamadas);
+
+        var totalNoMailpit = await ContarMensagensPorMessageIdAsync(messageId);
+        Assert.Equal(1, totalNoMailpit);
+
+        await using var verificacao = environment.CreateDbContext();
+        var persistida = await verificacao.Notificacoes.AsNoTracking().SingleAsync();
+        Assert.Equal(StatusNotificacao.Enviado, persistida.Status);
+    }
+
     private ProcessadorEmailAniversariante CriarProcessador(IEnviadorEmailAniversario enviador)
     {
         var configWorker = new ConfiguracaoWorker(
@@ -169,6 +260,12 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
             Chamadas++;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class EnviadorSempreFalha : IEnviadorEmailAniversario
+    {
+        public Task EnviarAsync(Usuario usuario, DateOnly dataReferencia, CancellationToken cancellationToken) =>
+            throw new TimeoutException("Timeout SMTP simulado.");
     }
 
     private sealed class EnviadorQueAceitaNoMailpitMasFalha(
