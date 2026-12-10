@@ -1,5 +1,7 @@
+﻿using System.Diagnostics;
 using System.Text.Json;
 using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Worker.Health;
 using BdayFlow.Worker.Servicos;
 using Microsoft.Extensions.Configuration;
@@ -41,6 +43,14 @@ internal sealed class ConsumidorExecucoesAniversariantes(
         var consumidor = new AsyncEventingBasicConsumer(canal);
         consumidor.Received += async (_, entrega) =>
         {
+            var correlationId = ObterCorrelationId(entrega);
+            using var escopoLog = logger.BeginScope(new Dictionary<string, object?>
+            {
+                ["CorrelationId"] = correlationId,
+                ["Fila"] = FilasAniversariantes.Execucoes
+            });
+            using var atividade = IniciarAtividade("rabbitmq.consume execucoes", correlationId);
+
             SolicitarExecucaoAniversariantes? mensagem;
             try
             {
@@ -52,16 +62,17 @@ internal sealed class ConsumidorExecucoesAniversariantes(
             }
             catch (JsonException ex)
             {
-                logger.LogError(ex, "Mensagem inválida na fila de execuções; enviando para dead-letter.");
+                logger.LogError(ex, "Mensagem inválida na fila de execuções; enviando para dead-letter. CorrelationId={CorrelationId}.", correlationId);
                 try
                 {
-                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.ExecucoesDeadLetter);
+                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.ExecucoesDeadLetter, correlationId);
                 }
                 catch (Exception deadLetterException)
                 {
                     logger.LogError(
                         deadLetterException,
-                        "Não foi possível mover a execução inválida para dead-letter; será reprocessada.");
+                        "Não foi possível mover a execução inválida para dead-letter; será reprocessada. CorrelationId={CorrelationId}.",
+                        correlationId);
                     canal.BasicNack(entrega.DeliveryTag, multiple: false, requeue: true);
                 }
 
@@ -70,6 +81,7 @@ internal sealed class ConsumidorExecucoesAniversariantes(
 
             try
             {
+                using var escopoCorrelacao = CorrelacaoAtual.AbrirEscopo(correlationId);
                 using var scope = scopeFactory.CreateScope();
                 var processador = scope.ServiceProvider
                     .GetRequiredService<ProcessadorExecucaoAniversariantes>();
@@ -79,9 +91,10 @@ internal sealed class ConsumidorExecucoesAniversariantes(
 
                 canal.BasicAck(entrega.DeliveryTag, multiple: false);
                 logger.LogInformation(
-                    "Execução de {DataReferencia} publicou {Total} mensagens de e-mail.",
+                    "Execução de {DataReferencia} publicou {Total} mensagens de e-mail. CorrelationId={CorrelationId}.",
                     mensagem.DataReferencia,
-                    total);
+                    total,
+                    correlationId);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -91,8 +104,9 @@ internal sealed class ConsumidorExecucoesAniversariantes(
             {
                 logger.LogError(
                     ex,
-                    "Falha ao processar execução de aniversariantes para {DataReferencia}; mensagem será reprocessada.",
-                    mensagem.DataReferencia);
+                    "Falha ao processar execução de aniversariantes para {DataReferencia}; mensagem será reprocessada. CorrelationId={CorrelationId}.",
+                    mensagem.DataReferencia,
+                    correlationId);
                 canal.BasicNack(entrega.DeliveryTag, multiple: false, requeue: true);
             }
         };
@@ -109,11 +123,18 @@ internal sealed class ConsumidorExecucoesAniversariantes(
     private static void MoverParaDeadLetter(
         IModel canal,
         BasicDeliverEventArgs entrega,
-        string filaDeadLetter)
+        string filaDeadLetter,
+        string? correlationId)
     {
         var propriedades = canal.CreateBasicProperties();
         propriedades.Persistent = true;
         propriedades.ContentType = entrega.BasicProperties.ContentType;
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            propriedades.CorrelationId = correlationId;
+            propriedades.Headers ??= new Dictionary<string, object>();
+            propriedades.Headers["x-correlation-id"] = correlationId;
+        }
         canal.BasicPublish(
             exchange: string.Empty,
             routingKey: filaDeadLetter,
@@ -122,5 +143,38 @@ internal sealed class ConsumidorExecucoesAniversariantes(
             body: entrega.Body);
         canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
         canal.BasicAck(entrega.DeliveryTag, multiple: false);
+    }
+
+    private static string? ObterCorrelationId(BasicDeliverEventArgs entrega)
+    {
+        var props = entrega.BasicProperties;
+        if (!string.IsNullOrWhiteSpace(props?.CorrelationId))
+            return props.CorrelationId;
+
+        if (props?.Headers is { } headers && headers.TryGetValue("x-correlation-id", out var valor))
+        {
+            return valor switch
+            {
+                byte[] bytes => System.Text.Encoding.UTF8.GetString(bytes),
+                string texto => texto,
+                _ => valor?.ToString()
+            };
+        }
+
+        return null;
+    }
+
+    private static Activity? IniciarAtividade(string nome, string? correlationId)
+    {
+        var atividade = new Activity(nome);
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            if (ActivityContext.TryParse(correlationId, null, out var contextoPai))
+                atividade.SetParentId(contextoPai.TraceId, contextoPai.SpanId, contextoPai.TraceFlags);
+            else
+                atividade.SetParentId(correlationId);
+        }
+        atividade.Start();
+        return atividade;
     }
 }

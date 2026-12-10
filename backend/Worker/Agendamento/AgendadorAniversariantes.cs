@@ -1,4 +1,5 @@
-using BdayFlow.Application.Rotinas;
+﻿using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Messaging.Outbox;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,53 +14,58 @@ internal sealed class AgendadorAniversariantes(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        DateOnly? ultimaExecucao = null;
-
         if (configuracao.ExecutarNaInicializacao)
-            ultimaExecucao = await SolicitarExecucaoAsync(stoppingToken);
+        {
+            logger.LogInformation("Execução inicial da rotina de aniversariantes habilitada.");
+            await SolicitarExecucaoAsync("inicial", stoppingToken);
+        }
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var agoraLocal = TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), configuracao.FusoHorario);
-            var hoje = DateOnly.FromDateTime(agoraLocal.DateTime);
+            var atraso = CalcularAtraso(relogio.GetUtcNow());
+            logger.LogInformation(
+                "Próxima execução da rotina de aniversariantes em {ProximaExecucaoUtc:O} (UTC).",
+                relogio.GetUtcNow().Add(atraso));
 
-            if (agoraLocal.TimeOfDay >= configuracao.Horario.ToTimeSpan()
-                && ultimaExecucao != hoje)
-            {
-                ultimaExecucao = await SolicitarExecucaoAsync(stoppingToken)
-                    ?? ultimaExecucao;
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);
+            await Task.Delay(atraso, stoppingToken);
+            await SolicitarExecucaoAsync("agendada", stoppingToken);
         }
     }
 
-    private async Task<DateOnly?> SolicitarExecucaoAsync(CancellationToken cancellationToken)
+    private async Task SolicitarExecucaoAsync(string origem, CancellationToken cancellationToken)
     {
-        var agoraLocal = TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), configuracao.FusoHorario);
-        var dataReferencia = DateOnly.FromDateTime(agoraLocal.DateTime);
+        var agora = TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), configuracao.FusoHorario);
+        var dataReferencia = DateOnly.FromDateTime(agora.DateTime);
 
         try
         {
+            var correlationId = $"agendador:{origem}:{dataReferencia:yyyy-MM-dd}:{Guid.NewGuid():N}";
+            using var escopo = CorrelacaoAtual.AbrirEscopo(correlationId);
             using var scope = scopeFactory.CreateScope();
             var publisher = scope.ServiceProvider.GetRequiredService<IExecucaoRotinaPublisher>();
             await publisher.PublicarAsync(dataReferencia, cancellationToken);
             logger.LogInformation(
-                "Execução de aniversariantes solicitada para {DataReferencia}.",
-                dataReferencia);
-            return dataReferencia;
+                "Execução de aniversariantes solicitada para {DataReferencia}. Origem={Origem} CorrelationId={CorrelationId}.",
+                dataReferencia,
+                origem,
+                correlationId);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            throw;
+            logger.LogError(ex, "Falha ao solicitar execução de aniversariantes para {DataReferencia}.", dataReferencia);
         }
-        catch (Exception ex)
-        {
-            logger.LogError(
-                ex,
-                "Não foi possível solicitar a execução de aniversariantes para {DataReferencia}.",
-                dataReferencia);
-            return null;
-        }
+    }
+
+    internal TimeSpan CalcularAtraso(DateTimeOffset utcAgora)
+    {
+        var agora = TimeZoneInfo.ConvertTime(utcAgora, configuracao.FusoHorario);
+        var proxima = agora.Date.Add(configuracao.Horario.ToTimeSpan());
+        if (proxima <= agora.DateTime)
+            proxima = proxima.AddDays(1);
+
+        var proximaComDeslocamento = new DateTimeOffset(
+            proxima,
+            configuracao.FusoHorario.GetUtcOffset(proxima));
+        return proximaComDeslocamento - utcAgora;
     }
 }

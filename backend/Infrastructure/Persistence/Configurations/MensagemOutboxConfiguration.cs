@@ -1,4 +1,4 @@
-using BdayFlow.Infrastructure.Messaging.Outbox;
+﻿using BdayFlow.Infrastructure.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -34,6 +34,10 @@ public sealed class MensagemOutboxConfiguration : IEntityTypeConfiguration<Mensa
         builder.Property(x => x.Payload)
             .HasColumnName("payload")
             .IsRequired();
+
+        builder.Property(x => x.CorrelationId)
+            .HasColumnName("correlation_id")
+            .HasMaxLength(MensagemOutbox.TamanhoMaximoCorrelationId);
 
         builder.Property(x => x.CriadoEm)
             .HasColumnName("criado_em")

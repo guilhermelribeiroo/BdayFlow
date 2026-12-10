@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using BdayFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -23,7 +23,7 @@ public sealed class ProcessadorOutbox(
         var pendentes = relacional
             ? await db.MensagensOutbox
                 .FromSqlInterpolated($"""
-                    SELECT id, fila, fila_dead_letter, tipo, payload, criado_em, processado_em, tentativas, ultimo_erro
+                    SELECT id, fila, fila_dead_letter, tipo, payload, correlation_id, criado_em, processado_em, tentativas, ultimo_erro
                     FROM mensagens_outbox
                     WHERE processado_em IS NULL
                     ORDER BY criado_em
@@ -57,10 +57,17 @@ public sealed class ProcessadorOutbox(
                 broker.PublicarJson(
                     mensagem.Fila,
                     mensagem.FilaDeadLetter,
-                    Encoding.UTF8.GetBytes(mensagem.Payload));
+                    Encoding.UTF8.GetBytes(mensagem.Payload),
+                    mensagem.CorrelationId);
 
                 mensagem.MarcarProcessada(relogio.GetUtcNow().UtcDateTime);
                 publicadas++;
+                logger.LogInformation(
+                    "Mensagem outbox {MensagemId} ({Tipo}) publicada na fila {Fila}. CorrelationId={CorrelationId}.",
+                    mensagem.Id,
+                    mensagem.Tipo,
+                    mensagem.Fila,
+                    mensagem.CorrelationId);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -72,11 +79,12 @@ public sealed class ProcessadorOutbox(
                 mensagem.RegistrarFalha(ex.Message);
                 logger.LogError(
                     ex,
-                    "Falha ao publicar mensagem outbox {MensagemId} ({Tipo}) na fila {Fila} (tentativa {Tentativas}).",
+                    "Falha ao publicar mensagem outbox {MensagemId} ({Tipo}) na fila {Fila} (tentativa {Tentativas}). CorrelationId={CorrelationId}.",
                     mensagem.Id,
                     mensagem.Tipo,
                     mensagem.Fila,
-                    mensagem.Tentativas);
+                    mensagem.Tentativas,
+                    mensagem.CorrelationId);
                 break;
             }
         }

@@ -1,5 +1,7 @@
+﻿using System.Diagnostics;
 using System.Text.Json;
 using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Worker.Health;
 using BdayFlow.Worker.Servicos;
 using Microsoft.Extensions.Configuration;
@@ -32,6 +34,14 @@ internal sealed class ConsumidorEmailsAniversariantes(
         var consumidor = new AsyncEventingBasicConsumer(canal);
         consumidor.Received += async (_, entrega) =>
         {
+            var correlationId = ObterCorrelationId(entrega);
+            using var escopoLog = logger.BeginScope(new Dictionary<string, object?>
+            {
+                ["CorrelationId"] = correlationId,
+                ["Fila"] = FilasAniversariantes.Emails
+            });
+            using var atividade = IniciarAtividade("rabbitmq.consume emails", correlationId);
+
             EnviarEmailAniversariante? mensagem;
             try
             {
@@ -43,16 +53,17 @@ internal sealed class ConsumidorEmailsAniversariantes(
             }
             catch (JsonException ex)
             {
-                logger.LogError(ex, "Mensagem inválida na fila de e-mails; enviando para dead-letter.");
+                logger.LogError(ex, "Mensagem inválida na fila de e-mails; enviando para dead-letter. CorrelationId={CorrelationId}.", correlationId);
                 try
                 {
-                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter);
+                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
                 }
                 catch (Exception deadLetterException)
                 {
                     logger.LogError(
                         deadLetterException,
-                        "Não foi possível mover o e-mail inválido para dead-letter; será reprocessado.");
+                        "Não foi possível mover o e-mail inválido para dead-letter; será reprocessado. CorrelationId={CorrelationId}.",
+                        correlationId);
                     canal.BasicNack(entrega.DeliveryTag, multiple: false, requeue: true);
                 }
 
@@ -61,6 +72,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
 
             try
             {
+                using var escopoCorrelacao = CorrelacaoAtual.AbrirEscopo(correlationId);
                 using var scope = scopeFactory.CreateScope();
                 var processador = scope.ServiceProvider
                     .GetRequiredService<ProcessadorEmailAniversariante>();
@@ -73,28 +85,34 @@ internal sealed class ConsumidorEmailsAniversariantes(
                 {
                     canal.BasicAck(entrega.DeliveryTag, multiple: false);
                     logger.LogInformation(
-                        "E-mail de aniversário do usuário {UsuarioId} concluído ({Resultado}).",
+                        "E-mail de aniversário do usuário {UsuarioId} (Ano={Ano}) concluído ({Resultado}). CorrelationId={CorrelationId}.",
                         mensagem.UsuarioId,
-                        resultado.Tentativas == 0 ? "ignorado" : "enviado");
+                        mensagem.DataReferencia.Year,
+                        resultado.Tentativas == 0 ? "ignorado" : "enviado",
+                        correlationId);
                     return;
                 }
 
                 if (resultado.Definitivo)
                 {
-                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter);
+                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
                     logger.LogError(
-                        "E-mail do usuário {UsuarioId} foi enviado para dead-letter após {Tentativas} tentativas.",
+                        "E-mail do usuário {UsuarioId} (Ano={Ano}) foi enviado para dead-letter após {Tentativas} tentativas. CorrelationId={CorrelationId}.",
                         mensagem.UsuarioId,
-                        resultado.Tentativas);
+                        mensagem.DataReferencia.Year,
+                        resultado.Tentativas,
+                        correlationId);
                     return;
                 }
 
-                PublicarRetry(canal, mensagem, resultado.Tentativas);
+                PublicarRetry(canal, mensagem, resultado.Tentativas, correlationId);
                 canal.BasicAck(entrega.DeliveryTag, multiple: false);
                 logger.LogWarning(
-                    "Falha temporária ao enviar e-mail do usuário {UsuarioId}; tentativa {Tentativa} será repetida com atraso.",
+                    "Falha temporária ao enviar e-mail do usuário {UsuarioId} (Ano={Ano}); tentativa {Tentativa} será repetida com atraso. CorrelationId={CorrelationId}.",
                     mensagem.UsuarioId,
-                    resultado.Tentativas);
+                    mensagem.DataReferencia.Year,
+                    resultado.Tentativas,
+                    correlationId);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -104,8 +122,10 @@ internal sealed class ConsumidorEmailsAniversariantes(
             {
                 logger.LogError(
                     ex,
-                    "Falha ao processar e-mail do usuário {UsuarioId}; mensagem será reprocessada.",
-                    mensagem.UsuarioId);
+                    "Falha ao processar e-mail do usuário {UsuarioId} (Ano={Ano}); mensagem será reprocessada. CorrelationId={CorrelationId}.",
+                    mensagem.UsuarioId,
+                    mensagem.DataReferencia.Year,
+                    correlationId);
                 canal.BasicNack(entrega.DeliveryTag, multiple: false, requeue: true);
             }
         };
@@ -154,12 +174,19 @@ internal sealed class ConsumidorEmailsAniversariantes(
     private void PublicarRetry(
         IModel canal,
         EnviarEmailAniversariante mensagem,
-        int tentativa)
+        int tentativa,
+        string? correlationId)
     {
         var fila = FilasAniversariantes.Retry(tentativa);
         var propriedades = canal.CreateBasicProperties();
         propriedades.Persistent = true;
         propriedades.ContentType = "application/json";
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            propriedades.CorrelationId = correlationId;
+            propriedades.Headers ??= new Dictionary<string, object>();
+            propriedades.Headers["x-correlation-id"] = correlationId;
+        }
 
         canal.BasicPublish(
             exchange: string.Empty,
@@ -175,11 +202,18 @@ internal sealed class ConsumidorEmailsAniversariantes(
     private static void MoverParaDeadLetter(
         IModel canal,
         BasicDeliverEventArgs entrega,
-        string filaDeadLetter)
+        string filaDeadLetter,
+        string? correlationId)
     {
         var propriedades = canal.CreateBasicProperties();
         propriedades.Persistent = true;
         propriedades.ContentType = entrega.BasicProperties.ContentType;
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            propriedades.CorrelationId = correlationId;
+            propriedades.Headers ??= new Dictionary<string, object>();
+            propriedades.Headers["x-correlation-id"] = correlationId;
+        }
         canal.BasicPublish(
             exchange: string.Empty,
             routingKey: filaDeadLetter,
@@ -188,5 +222,38 @@ internal sealed class ConsumidorEmailsAniversariantes(
             body: entrega.Body);
         canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
         canal.BasicAck(entrega.DeliveryTag, multiple: false);
+    }
+
+    private static string? ObterCorrelationId(BasicDeliverEventArgs entrega)
+    {
+        var props = entrega.BasicProperties;
+        if (!string.IsNullOrWhiteSpace(props?.CorrelationId))
+            return props.CorrelationId;
+
+        if (props?.Headers is { } headers && headers.TryGetValue("x-correlation-id", out var valor))
+        {
+            return valor switch
+            {
+                byte[] bytes => System.Text.Encoding.UTF8.GetString(bytes),
+                string texto => texto,
+                _ => valor?.ToString()
+            };
+        }
+
+        return null;
+    }
+
+    private static Activity? IniciarAtividade(string nome, string? correlationId)
+    {
+        var atividade = new Activity(nome);
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            if (ActivityContext.TryParse(correlationId, null, out var contextoPai))
+                atividade.SetParentId(contextoPai.TraceId, contextoPai.SpanId, contextoPai.TraceFlags);
+            else
+                atividade.SetParentId(correlationId);
+        }
+        atividade.Start();
+        return atividade;
     }
 }

@@ -1,6 +1,6 @@
-namespace BdayFlow.Infrastructure.Messaging.Outbox;
+﻿namespace BdayFlow.Infrastructure.Messaging.Outbox;
 
 public interface IPublicadorBroker
 {
-    void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload);
+    void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload, string? correlationId = null);
 }

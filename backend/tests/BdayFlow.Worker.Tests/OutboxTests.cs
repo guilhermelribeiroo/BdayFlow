@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using BdayFlow.Application.Rotinas;
@@ -48,7 +48,7 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
             var pendente = await db.MensagensOutbox.AsNoTracking().SingleAsync();
             Assert.Null(pendente.ProcessadoEm);
             Assert.Equal(1, pendente.Tentativas);
-            Assert.Contains("Broker indisponível", pendente.UltimoErro);
+            Assert.Contains("Broker indisponA-vel", pendente.UltimoErro);
             Assert.Empty(broker.Publicadas);
         }
 
@@ -120,6 +120,35 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
         }
     }
 
+    [Fact]
+    public async Task Correlation_id_e_persistido_na_outbox_e_propagado_ao_broker()
+    {
+        await environment.ResetDatabaseAsync();
+        await environment.ResetQueuesAsync();
+
+        var broker = new FlakyBrokerPublisher(0);
+        using var host = CriarHost(broker);
+        var dataReferencia = new DateOnly(2026, 12, 10);
+        var correlationId = "corr-test-123";
+
+        using (var scope = host.Services.CreateScope())
+        {
+            using var escopo = CorrelacaoAtual.AbrirEscopo(correlationId);
+            var publisher = scope.ServiceProvider.GetRequiredService<IExecucaoRotinaPublisher>();
+            await publisher.PublicarAsync(dataReferencia);
+
+            var processador = scope.ServiceProvider.GetRequiredService<ProcessadorOutbox>();
+            await processador.ProcessarLoteAsync(10);
+        }
+
+        await using var db = environment.CreateDbContext();
+        var mensagem = await db.MensagensOutbox.AsNoTracking().SingleAsync();
+        Assert.Equal(correlationId, mensagem.CorrelationId);
+
+        var entrega = Assert.Single(broker.Publicadas);
+        Assert.Equal(correlationId, entrega.CorrelationId);
+    }
+
     private IHost CriarHost(IPublicadorBroker broker)
     {
         var builder = Host.CreateApplicationBuilder();
@@ -154,15 +183,15 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
     private sealed class FlakyBrokerPublisher(int falhasAntesDoSucesso) : IPublicadorBroker
     {
         private int _chamadas;
-        public ConcurrentQueue<(string Fila, string Payload)> Publicadas { get; } = new();
+        public ConcurrentQueue<(string Fila, string Payload, string? CorrelationId)> Publicadas { get; } = new();
 
-        public void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload)
+        public void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload, string? correlationId = null)
         {
             var tentativa = Interlocked.Increment(ref _chamadas);
             if (tentativa <= falhasAntesDoSucesso)
-                throw new InvalidOperationException("Broker indisponível simulado.");
+                throw new InvalidOperationException("Broker indisponA-vel simulado.");
 
-            Publicadas.Enqueue((fila, Encoding.UTF8.GetString(payload.Span)));
+            Publicadas.Enqueue((fila, Encoding.UTF8.GetString(payload.Span), correlationId));
         }
     }
 }

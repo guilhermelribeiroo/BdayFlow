@@ -1,3 +1,4 @@
+﻿using System.Diagnostics;
 using System.Text.Json;
 using BdayFlow.Application.Rotinas;
 using BdayFlow.Infrastructure.Persistence;
@@ -21,10 +22,12 @@ internal sealed class OutboxPublisher(
         DateOnly dataReferencia,
         CancellationToken cancellationToken = default)
     {
+        var correlationId = ObterCorrelationId();
         var mensagem = CriarMensagem(
             FilasAniversariantes.Execucoes,
             FilasAniversariantes.ExecucoesDeadLetter,
-            new SolicitarExecucaoAniversariantes(dataReferencia));
+            new SolicitarExecucaoAniversariantes(dataReferencia),
+            correlationId);
 
         await db.MensagensOutbox.AddAsync(mensagem, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -42,11 +45,13 @@ internal sealed class OutboxPublisher(
         DateOnly dataReferencia,
         CancellationToken cancellationToken = default)
     {
+        var correlationId = ObterCorrelationId();
         var mensagens = usuariosIds
             .Select(usuarioId => CriarMensagem(
                 FilasAniversariantes.Emails,
                 FilasAniversariantes.EmailsDeadLetter,
-                new EnviarEmailAniversariante(usuarioId, dataReferencia)))
+                new EnviarEmailAniversariante(usuarioId, dataReferencia),
+                correlationId))
             .ToList();
 
         if (mensagens.Count == 0)
@@ -60,7 +65,8 @@ internal sealed class OutboxPublisher(
     private MensagemOutbox CriarMensagem<TPayload>(
         string fila,
         string filaDeadLetter,
-        TPayload payload)
+        TPayload payload,
+        string? correlationId)
     {
         var json = JsonSerializer.Serialize(payload, JsonOptions);
         return MensagemOutbox.Criar(
@@ -68,6 +74,10 @@ internal sealed class OutboxPublisher(
             filaDeadLetter,
             typeof(TPayload).Name,
             json,
-            relogio.GetUtcNow().UtcDateTime);
+            relogio.GetUtcNow().UtcDateTime,
+            correlationId);
     }
+
+    private static string? ObterCorrelationId() =>
+        Activity.Current?.Id ?? CorrelacaoAtual.Id;
 }

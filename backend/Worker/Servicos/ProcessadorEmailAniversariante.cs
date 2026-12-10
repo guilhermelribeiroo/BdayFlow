@@ -93,6 +93,8 @@ internal sealed class ProcessadorEmailAniversariante(
         {
             notificacao.MarcarEnviada(relogio.GetUtcNow().UtcDateTime);
             await dbContext.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("E-mail de aniversário enviado para UsuarioId={UsuarioId} Ano={Ano} Tentativas={Tentativas}.",
+                usuarioId, dataReferencia.Year, notificacao.Tentativas);
             return ResultadoEnvioAniversario.Enviado(notificacao.Tentativas);
         }
 
@@ -104,14 +106,19 @@ internal sealed class ProcessadorEmailAniversariante(
             await dbContext.SaveChangesAsync(cancellationToken);
             logger.LogWarning(
                 falha,
-                "SMTP falhou de forma ambígua, mas o Message-ID {MessageId} já existe no Mailpit; envio confirmado sem reenvio.",
-                messageId);
+                "SMTP falhou de forma ambígua, mas o Message-ID {MessageId} já existe no Mailpit; envio confirmado sem reenvio. UsuarioId={UsuarioId} Ano={Ano}.",
+                messageId,
+                usuarioId,
+                dataReferencia.Year);
             return ResultadoEnvioAniversario.Enviado(notificacao.Tentativas);
         }
 
         var definitiva = notificacao.Tentativas >= configuracao.MaxTentativas;
         notificacao.RegistrarFalha(falha.Message, definitiva);
         await dbContext.SaveChangesAsync(cancellationToken);
+        logger.LogWarning(falha,
+            "Falha ao enviar e-mail. UsuarioId={UsuarioId} Ano={Ano} Tentativa={Tentativa} Definitiva={Definitiva}.",
+            usuarioId, dataReferencia.Year, notificacao.Tentativas, definitiva);
         return definitiva
             ? ResultadoEnvioAniversario.TentativasEsgotadas(notificacao.Tentativas)
             : ResultadoEnvioAniversario.FalhaTemporaria(notificacao.Tentativas);

@@ -1,4 +1,4 @@
-using BdayFlow.Infrastructure.Messaging.Outbox;
+﻿using BdayFlow.Infrastructure.Messaging.Outbox;
 using Microsoft.Extensions.Configuration;
 using RabbitMQ.Client;
 
@@ -15,7 +15,7 @@ internal sealed class RabbitMqBrokerPublisher :
     public RabbitMqBrokerPublisher(IConfiguration configuration) =>
         _configuration = configuration;
 
-    public void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload)
+    public void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload, string? correlationId = null)
     {
         using var canal = ObterConexao().CreateModel();
         canal.QueueDeclare(
@@ -36,6 +36,12 @@ internal sealed class RabbitMqBrokerPublisher :
         var propriedades = canal.CreateBasicProperties();
         propriedades.Persistent = true;
         propriedades.ContentType = "application/json";
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            propriedades.CorrelationId = correlationId;
+            propriedades.Headers ??= new Dictionary<string, object>();
+            propriedades.Headers["x-correlation-id"] = correlationId;
+        }
 
         canal.BasicPublish(
             exchange: string.Empty,
