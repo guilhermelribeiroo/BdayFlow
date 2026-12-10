@@ -1,0 +1,9 @@
+Feliz aniversário, {{NOME}}!
+
+Hoje você completa {{IDADE}} anos!
+
+Desejamos a você um dia especial e um novo ciclo cheio de alegrias.
+
+Com carinho,
+Equipe BdayFlow
+Mensagem enviada em {{DATA}}.

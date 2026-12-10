@@ -1,0 +1,14 @@
+<Solution>
+  <Project Path="API/BdayFlow.API.csproj" />
+  <Project Path="Application/BdayFlow.Application.csproj" />
+  <Project Path="Domain/BdayFlow.Domain.csproj" />
+  <Project Path="Infrastructure/BdayFlow.Infrastructure.csproj" />
+  <Project Path="Worker/BdayFlow.Worker.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/BdayFlow.API.Tests/BdayFlow.API.Tests.csproj" />
+    <Project Path="tests/BdayFlow.Application.Tests/BdayFlow.Application.Tests.csproj" />
+    <Project Path="tests/BdayFlow.Domain.Tests/BdayFlow.Domain.Tests.csproj" />
+    <Project Path="tests/BdayFlow.IntegrationTests/BdayFlow.IntegrationTests.csproj" />
+    <Project Path="tests/BdayFlow.Worker.Tests/BdayFlow.Worker.Tests.csproj" />
+  </Folder>
+</Solution>
