@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Net.Mail;
 using System.Text;
@@ -40,6 +40,7 @@ internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviado
             }
         };
         mensagem.To.Add(new MailAddress(usuario.Email));
+        mensagem.Headers["Message-ID"] = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
 
         using var cliente = new SmtpClient(host, port)
         {

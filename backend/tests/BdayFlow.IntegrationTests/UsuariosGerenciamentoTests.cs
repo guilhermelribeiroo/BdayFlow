@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Persistence;
 using BdayFlow.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace BdayFlow.IntegrationTests;
@@ -9,9 +13,14 @@ namespace BdayFlow.IntegrationTests;
 public class UsuariosGerenciamentoTests
 {
     private const string RotaUsuarios = "/api/v1/usuarios";
+    private readonly AmbienteDeTeste _ambiente;
     private readonly HttpClient _cliente;
 
-    public UsuariosGerenciamentoTests(AmbienteDeTeste ambiente) => _cliente = ambiente.Cliente;
+    public UsuariosGerenciamentoTests(AmbienteDeTeste ambiente)
+    {
+        _ambiente = ambiente;
+        _cliente = ambiente.Cliente;
+    }
 
     [Fact]
     public async Task Listagem_filtra_por_email_e_retorna_metadados_de_paginacao()
@@ -177,6 +186,25 @@ public class UsuariosGerenciamentoTests
         var responses = postUsuarios.GetProperty("responses");
         foreach (var status in new[] { "201", "400", "409", "422", "500" })
             Assert.True(responses.TryGetProperty(status, out _), $"Status {status} ausente no OpenAPI.");
+    }
+
+    [Fact]
+    public async Task Execucao_sob_demanda_persiste_solicitacao_na_outbox_sem_depender_do_broker()
+    {
+        var resposta = await _cliente.PostAsJsonAsync(
+            "/api/v1/rotinas/aniversariantes/execucoes",
+            new { data = "2026-12-10" });
+
+        Assert.Equal(HttpStatusCode.Accepted, resposta.StatusCode);
+
+        using var escopo = _ambiente.Services.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var pendentes = await db.MensagensOutbox
+            .AsNoTracking()
+            .Where(m => m.Fila == FilasAniversariantes.Execucoes && m.ProcessadoEm == null)
+            .ToListAsync();
+
+        Assert.Contains(pendentes, m => m.Payload.Contains("2026-12-10", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -120,7 +120,8 @@ public sealed class WorkerConsumerTests
         await using var worker = await IniciarWorkerAsync(remetente);
         var usuarioId = await CriarUsuarioAsync(new DateOnly(2000, 2, 29));
         var dataReferencia = new DateOnly(2025, 2, 28);
-        var publisher = worker.Host.Services.GetRequiredService<IExecucaoRotinaPublisher>();
+        using var scope = worker.Host.Services.CreateScope();
+        var publisher = scope.ServiceProvider.GetRequiredService<IExecucaoRotinaPublisher>();
 
         await publisher.PublicarAsync(dataReferencia);
 
@@ -145,7 +146,8 @@ public sealed class WorkerConsumerTests
         await using var worker = await IniciarWorkerAsync(remetente);
         var dataReferencia = DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().DateTime);
         var usuarioId = await CriarUsuarioAsync(dataReferencia.AddYears(-30));
-        var publisher = worker.Host.Services.GetRequiredService<IExecucaoRotinaPublisher>();
+        using var scope = worker.Host.Services.CreateScope();
+        var publisher = scope.ServiceProvider.GetRequiredService<IExecucaoRotinaPublisher>();
 
         await publisher.PublicarAsync(dataReferencia);
         await AguardarNotificacaoAsync(
@@ -206,7 +208,8 @@ public sealed class WorkerConsumerTests
             ["Agendador:Horario"] = "23:59",
             ["Agendador:FusoHorario"] = "America/Sao_Paulo",
             ["Agendador:ExecutarNaInicializacao"] = "false",
-            ["Notificacoes:MaxTentativas"] = "3"
+            ["Notificacoes:MaxTentativas"] = "3",
+            ["Outbox:IntervaloMs"] = "50"
         });
         builder.Services.AddBdayFlowWorker(builder.Configuration, incluirAgendador: false);
         builder.Services.Replace(ServiceDescriptor.Singleton<IRetryDelayPolicy>(
@@ -254,7 +257,8 @@ public sealed class WorkerConsumerTests
         long usuarioId,
         DateOnly dataReferencia)
     {
-        var publisher = worker.Host.Services.GetRequiredService<IEmailAniversariantePublisher>();
+        using var scope = worker.Host.Services.CreateScope();
+        var publisher = scope.ServiceProvider.GetRequiredService<IEmailAniversariantePublisher>();
         await publisher.PublicarAsync(usuarioId, dataReferencia);
     }
 

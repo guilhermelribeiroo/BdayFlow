@@ -42,7 +42,7 @@ public sealed class WorkerTestEnvironment : IAsyncLifetime
     {
         await using var db = CreateDbContext();
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE TABLE notificacoes_aniversario, enderecos, usuarios RESTART IDENTITY CASCADE;");
+            "TRUNCATE TABLE mensagens_outbox, notificacoes_aniversario, enderecos, usuarios RESTART IDENTITY CASCADE;");
     }
 
     public async Task ResetQueuesAsync()

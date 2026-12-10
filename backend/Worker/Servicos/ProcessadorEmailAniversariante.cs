@@ -1,15 +1,18 @@
-using BdayFlow.Domain.Entities;
+﻿using BdayFlow.Domain.Entities;
 using BdayFlow.Domain.Enums;
 using BdayFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BdayFlow.Worker.Servicos;
 
 internal sealed class ProcessadorEmailAniversariante(
     ApplicationDbContext dbContext,
     IEnviadorEmailAniversario enviador,
+    IConfirmacaoEntregaEmail confirmacaoEntrega,
     TimeProvider relogio,
-    ConfiguracaoWorker configuracao)
+    ConfiguracaoWorker configuracao,
+    ILogger<ProcessadorEmailAniversariante> logger)
 {
     public async Task<ResultadoEnvioAniversario> ProcessarAsync(
         long usuarioId,
@@ -30,6 +33,25 @@ internal sealed class ProcessadorEmailAniversariante(
 
         if (notificacao?.Status == StatusNotificacao.Enviado)
             return ResultadoEnvioAniversario.JaEnviado;
+
+        // Garantia efetiva (sem provedor com idempotency key): a tentativa é persistida como
+        // Pendente antes do SMTP. Se o processo cair após o SMTP aceitar mas antes de confirmar
+        // no banco (ou em timeout ambíguo), a mensagem será reentregue. Consultamos o Mailpit pelo
+        // Message-ID determinístico (usuario+ano = chave de negócio). Se já foi aceita, confirmamos
+        // o envio no banco sem reenviar.
+        var messageId = MensagemAniversario.MessageId(usuarioId, dataReferencia.Year);
+        if (notificacao is { Status: StatusNotificacao.Pendente, Tentativas: > 0 }
+            && await confirmacaoEntrega.JaEntregueAsync(messageId, cancellationToken))
+        {
+            notificacao.MarcarEnviada(relogio.GetUtcNow().UtcDateTime);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            logger.LogInformation(
+                "Envio do usuário {UsuarioId} ({Ano}) confirmado no Mailpit pelo Message-ID {MessageId}; reenvio evitado.",
+                usuarioId,
+                dataReferencia.Year,
+                messageId);
+            return ResultadoEnvioAniversario.Enviado(notificacao.Tentativas);
+        }
 
         if (notificacao is null)
         {
@@ -71,6 +93,19 @@ internal sealed class ProcessadorEmailAniversariante(
         {
             notificacao.MarcarEnviada(relogio.GetUtcNow().UtcDateTime);
             await dbContext.SaveChangesAsync(cancellationToken);
+            return ResultadoEnvioAniversario.Enviado(notificacao.Tentativas);
+        }
+
+        // Falha/timeout ambíguo: o SMTP pode ter aceitado antes do erro. Confirmamos no Mailpit
+        // pelo Message-ID determinístico para evitar duplicata na próxima tentativa.
+        if (await confirmacaoEntrega.JaEntregueAsync(messageId, cancellationToken))
+        {
+            notificacao.MarcarEnviada(relogio.GetUtcNow().UtcDateTime);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            logger.LogWarning(
+                falha,
+                "SMTP falhou de forma ambígua, mas o Message-ID {MessageId} já existe no Mailpit; envio confirmado sem reenvio.",
+                messageId);
             return ResultadoEnvioAniversario.Enviado(notificacao.Tentativas);
         }
 

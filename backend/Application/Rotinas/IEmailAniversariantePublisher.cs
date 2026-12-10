@@ -6,4 +6,9 @@ public interface IEmailAniversariantePublisher
         long usuarioId,
         DateOnly dataReferencia,
         CancellationToken cancellationToken = default);
+
+    Task PublicarLoteAsync(
+        IEnumerable<long> usuariosIds,
+        DateOnly dataReferencia,
+        CancellationToken cancellationToken = default);
 }

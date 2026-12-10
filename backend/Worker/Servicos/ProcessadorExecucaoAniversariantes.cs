@@ -25,10 +25,7 @@ internal sealed class ProcessadorExecucaoAniversariantes(
             .Select(usuario => usuario.Id)
             .ToListAsync(cancellationToken);
 
-        foreach (var usuarioId in aniversariantes)
-        {
-            await publisher.PublicarAsync(usuarioId, dataReferencia, cancellationToken);
-        }
+        await publisher.PublicarLoteAsync(aniversariantes, dataReferencia, cancellationToken);
 
         return aniversariantes.Count;
     }

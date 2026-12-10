@@ -1,16 +1,4 @@
-# BdayFlow — sobe a solução inteira com: docker compose up --build
-#
-# Estrutura esperada:
-#   BdayFlow/
-#   ├─ backend/
-#   │  ├─ API/Dockerfile
-#   │  └─ Worker/Dockerfile
-#   ├─ frontend/   (Dockerfile: build Angular + nginx)
-#   └─ docker-compose.yml
-#
-# Todos os valores têm padrão de desenvolvimento; o arquivo .env é opcional (veja .env.example).
-
-name: bdayflow
+﻿name: bdayflow
 
 services:
   # ---------------------------------------------------------------- infraestrutura
@@ -25,7 +13,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Se o esquema/seed vier de scripts SQL (em vez de migrations aplicadas pela API),
-      # descomente: os arquivos rodam na primeira criação do volume, em ordem alfabética.
+      # descomente: os arquivos rodam na primeira criaAA�o do volume, em ordem alfabActica.
       # - ./backend/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -40,7 +28,7 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-bdayflowdev}
     ports:
       - "5672:5672"     # AMQP
-      - "15672:15672"   # painel de administração
+      - "15672:15672"   # painel de administraAA�o
     volumes:
       - rabbitdata:/var/lib/rabbitmq
     healthcheck:
@@ -61,8 +49,8 @@ services:
       timeout: 5s
       retries: 10
 
-  # ---------------------------------------------------------------- aplicação
-  # O nome do serviço precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
+  # ---------------------------------------------------------------- aplicaAA�o
+  # O nome do serviAo precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
   api:
     build:
       context: ./backend
@@ -86,7 +74,7 @@ services:
     ports:
       - "8080:8080"   # Swagger em http://localhost:8080/swagger
     healthcheck:
-      # Use bash diretamente: /bin/sh no container é dash e não suporta /dev/tcp.
+      # Use bash diretamente: /bin/sh no container Ac dash e nA�o suporta /dev/tcp.
       test:
         [
           "CMD",
@@ -100,7 +88,7 @@ services:
       start_period: 15s
 
   worker:
-    # O contexto compartilhado permite restaurar referências aos demais projetos do backend.
+    # O contexto compartilhado permite restaurar referA�ncias aos demais projetos do backend.
     build:
       context: ./backend
       dockerfile: Worker/Dockerfile
@@ -108,9 +96,12 @@ services:
       <<: *app-env
       Agendador__Horario: ${AGENDADOR_HORARIO:-08:00}
       Agendador__FusoHorario: ${AGENDADOR_FUSO:-America/Sao_Paulo}
-      # true = roda a rotina do dia ao subir (o avaliador vê o e-mail logo no primeiro teste; é idempotente)
+      # true = roda a rotina do dia ao subir (o avaliador vA� o e-mail logo no primeiro teste; Ac idempotente)
       Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-true}
       Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-4}
+      # confirmação pós-SMTP (Mailpit) para evitar reenvio quando o processo cai após o aceite SMTP
+      Mailpit__BaseUrl: http://mailpit:8025
+      Smtp__TimeoutConfirmacaoSegundos: "30"
     depends_on:
       api:
         condition: service_healthy

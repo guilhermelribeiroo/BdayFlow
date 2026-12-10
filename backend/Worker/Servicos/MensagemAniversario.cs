@@ -1,4 +1,4 @@
-using BdayFlow.Domain.Entities;
+﻿using BdayFlow.Domain.Entities;
 using System.Globalization;
 using System.Net;
 using System.Reflection;
@@ -9,6 +9,9 @@ internal static class MensagemAniversario
 {
     private static readonly Lazy<string> TemplateTexto = new(() => CarregarTemplate("Aniversario.txt"));
     private static readonly Lazy<string> TemplateHtml = new(() => CarregarTemplate("Aniversario.html"));
+
+    public static string MessageId(long usuarioId, int ano) =>
+        $"<aniversario-{usuarioId}-{ano}@bdayflow.local>";
 
     public static int Idade(Usuario usuario, DateOnly dataReferencia) =>
         Usuario.CalcularIdade(usuario.DataNascimento, dataReferencia);

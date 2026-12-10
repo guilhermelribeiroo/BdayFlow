@@ -1,11 +1,12 @@
 using BdayFlow.Application.Rotinas;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace BdayFlow.Worker.Agendamento;
 
 internal sealed class AgendadorAniversariantes(
-    IExecucaoRotinaPublisher publisher,
+    IServiceScopeFactory scopeFactory,
     ConfiguracaoWorker configuracao,
     TimeProvider relogio,
     ILogger<AgendadorAniversariantes> logger) : BackgroundService
@@ -40,6 +41,8 @@ internal sealed class AgendadorAniversariantes(
 
         try
         {
+            using var scope = scopeFactory.CreateScope();
+            var publisher = scope.ServiceProvider.GetRequiredService<IExecucaoRotinaPublisher>();
             await publisher.PublicarAsync(dataReferencia, cancellationToken);
             logger.LogInformation(
                 "Execução de aniversariantes solicitada para {DataReferencia}.",

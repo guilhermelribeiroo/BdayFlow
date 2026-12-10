@@ -22,6 +22,7 @@ public sealed class AmbienteDeTeste : IAsyncLifetime
     private WebApplicationFactory<Program>? _fabrica;
 
     public HttpClient Cliente { get; private set; } = null!;
+    public IServiceProvider Services => _fabrica!.Services;
 
     public async Task InitializeAsync()
     {

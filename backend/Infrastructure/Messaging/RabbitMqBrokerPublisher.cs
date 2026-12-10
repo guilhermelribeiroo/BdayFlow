@@ -1,57 +1,25 @@
-using System.Text.Json;
-using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Messaging.Outbox;
 using Microsoft.Extensions.Configuration;
 using RabbitMQ.Client;
 
 namespace BdayFlow.Infrastructure.Messaging;
 
-internal sealed class RabbitMqExecucaoRotinaPublisher :
-    IExecucaoRotinaPublisher,
-    IEmailAniversariantePublisher,
+internal sealed class RabbitMqBrokerPublisher :
+    IPublicadorBroker,
     IDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     private readonly IConfiguration _configuration;
     private readonly object _sincronizacao = new();
     private IConnection? _conexao;
 
-    public RabbitMqExecucaoRotinaPublisher(IConfiguration configuration) =>
+    public RabbitMqBrokerPublisher(IConfiguration configuration) =>
         _configuration = configuration;
 
-    public Task PublicarAsync(
-        DateOnly dataReferencia,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        Publicar(
-            FilasAniversariantes.Execucoes,
-            FilasAniversariantes.ExecucoesDeadLetter,
-            new SolicitarExecucaoAniversariantes(dataReferencia));
-
-        return Task.CompletedTask;
-    }
-
-    public Task PublicarAsync(
-        long usuarioId,
-        DateOnly dataReferencia,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        Publicar(
-            FilasAniversariantes.Emails,
-            FilasAniversariantes.EmailsDeadLetter,
-            new EnviarEmailAniversariante(usuarioId, dataReferencia));
-
-        return Task.CompletedTask;
-    }
-
-    private void Publicar(string fila, string filaDeFalha, object mensagem)
+    public void PublicarJson(string fila, string filaDeadLetter, ReadOnlyMemory<byte> payload)
     {
         using var canal = ObterConexao().CreateModel();
         canal.QueueDeclare(
-            filaDeFalha,
+            filaDeadLetter,
             durable: true,
             exclusive: false,
             autoDelete: false,
@@ -65,7 +33,6 @@ internal sealed class RabbitMqExecucaoRotinaPublisher :
             arguments: null);
         canal.ConfirmSelect();
 
-        var corpo = JsonSerializer.SerializeToUtf8Bytes(mensagem, JsonOptions);
         var propriedades = canal.CreateBasicProperties();
         propriedades.Persistent = true;
         propriedades.ContentType = "application/json";
@@ -75,7 +42,7 @@ internal sealed class RabbitMqExecucaoRotinaPublisher :
             routingKey: fila,
             mandatory: true,
             basicProperties: propriedades,
-            body: corpo);
+            body: payload);
         canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
     }
 
@@ -92,7 +59,12 @@ internal sealed class RabbitMqExecucaoRotinaPublisher :
     {
         lock (_sincronizacao)
         {
-            return _conexao ??= CriarFactory().CreateConnection();
+            if (_conexao is { IsOpen: true })
+                return _conexao;
+
+            _conexao?.Dispose();
+            _conexao = CriarFactory().CreateConnection();
+            return _conexao;
         }
     }
 

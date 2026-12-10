@@ -3,6 +3,7 @@ using BdayFlow.Application.Notificacoes;
 using BdayFlow.Application.Rotinas;
 using BdayFlow.Application.Usuarios;
 using BdayFlow.Infrastructure.Messaging;
+using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Infrastructure.Persistence;
 using BdayFlow.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -29,12 +30,14 @@ public static class DependencyInjection
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<INotificacaoRepository, NotificacaoRepository>();
         services.AddScoped<IUnitOfWork, UnidadeDeTrabalho>();
-        services.AddSingleton<RabbitMqExecucaoRotinaPublisher>(_ =>
-            new RabbitMqExecucaoRotinaPublisher(configuration));
-        services.AddSingleton<IExecucaoRotinaPublisher>(
-            provider => provider.GetRequiredService<RabbitMqExecucaoRotinaPublisher>());
-        services.AddSingleton<IEmailAniversariantePublisher>(
-            provider => provider.GetRequiredService<RabbitMqExecucaoRotinaPublisher>());
+        services.AddSingleton<IOutboxSinalizador, OutboxSinalizador>();
+        services.AddSingleton<IPublicadorBroker, RabbitMqBrokerPublisher>();
+        services.AddScoped<OutboxPublisher>();
+        services.AddScoped<IExecucaoRotinaPublisher>(
+            provider => provider.GetRequiredService<OutboxPublisher>());
+        services.AddScoped<IEmailAniversariantePublisher>(
+            provider => provider.GetRequiredService<OutboxPublisher>());
+        services.AddScoped<ProcessadorOutbox>();
 
         return services;
     }

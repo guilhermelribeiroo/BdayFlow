@@ -1,4 +1,4 @@
-using BdayFlow.Infrastructure;
+﻿using BdayFlow.Infrastructure;
 using BdayFlow.Worker.Agendamento;
 using BdayFlow.Worker.Filas;
 using BdayFlow.Worker.Health;
@@ -25,8 +25,13 @@ internal static class WorkerDependencyInjection
         services.AddScoped<ProcessadorExecucaoAniversariantes>();
         services.AddScoped<ProcessadorEmailAniversariante>();
         services.AddScoped<IEnviadorEmailAniversario, EnviadorEmailSmtp>();
+        services.AddHttpClient<IConfirmacaoEntregaEmail, MailpitConfirmacaoEntregaEmail>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
         if (incluirAgendador)
             services.AddHostedService<AgendadorAniversariantes>();
+        services.AddHostedService<RelayOutboxBackgroundService>();
         services.AddHostedService<ConsumidorExecucoesAniversariantes>();
         services.AddHostedService<ConsumidorEmailsAniversariantes>();
 
