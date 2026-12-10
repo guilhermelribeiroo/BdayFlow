@@ -1,10 +1,12 @@
-using BdayFlow.Application.Rotinas;
+﻿using BdayFlow.Application.Rotinas;
 using BdayFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Xunit;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 
 namespace BdayFlow.Worker.Tests.Support;
 
@@ -18,15 +20,23 @@ public sealed class WorkerTestEnvironment : IAsyncLifetime
         .WithUsername(RabbitUser)
         .WithPassword(RabbitPassword)
         .Build();
+    private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:latest")
+        .WithPortBinding(1025, true)
+        .WithPortBinding(8025, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/api/v1/messages")))
+        .Build();
     private bool _topologyCreated;
 
     public string ConnectionString => _postgres.GetConnectionString();
     public string RabbitHost => _rabbit.Hostname;
     public int RabbitPort => _rabbit.GetMappedPublicPort(5672);
+    public string MailpitHost => _mailpit.Hostname;
+    public int MailpitSmtpPort => _mailpit.GetMappedPublicPort(1025);
+    public string MailpitBaseUrl => $"http://{_mailpit.Hostname}:{_mailpit.GetMappedPublicPort(8025)}";
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync());
+        await Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync(), _mailpit.StartAsync());
 
         await using var db = CreateDbContext();
         await db.Database.MigrateAsync();
@@ -34,8 +44,10 @@ public sealed class WorkerTestEnvironment : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _rabbit.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await Task.WhenAll(
+            _rabbit.DisposeAsync().AsTask(),
+            _postgres.DisposeAsync().AsTask(),
+            _mailpit.DisposeAsync().AsTask());
     }
 
     public async Task ResetDatabaseAsync()
@@ -54,6 +66,13 @@ public sealed class WorkerTestEnvironment : IAsyncLifetime
         using var channel = connection.CreateModel();
         foreach (var queue in Queues())
             channel.QueuePurge(queue);
+    }
+
+    public async Task ResetMailpitAsync()
+    {
+        using var http = new HttpClient { BaseAddress = new Uri(MailpitBaseUrl) };
+        using var response = await http.DeleteAsync("/api/v1/messages");
+        response.EnsureSuccessStatusCode();
     }
 
     public void MarkTopologyCreated() => _topologyCreated = true;

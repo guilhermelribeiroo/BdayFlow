@@ -99,7 +99,7 @@ Para rodar apenas os testes unitários (sem precisar do Docker):
 dotnet test .\backend\backend.slnx --filter "FullyQualifiedName!~IntegrationTests&FullyQualifiedName!~WorkerConsumerTests"
 ```
 
-> **Pré-requisito para integração e worker:** os projetos `BdayFlow.IntegrationTests` e `BdayFlow.Worker.Tests` (`WorkerConsumerTests` e `OutboxTests`) utilizam **Testcontainers** e exigem o **Docker em execução** para subir containers temporários de PostgreSQL e RabbitMQ.
+> **Pré-requisito para integração e worker:** os projetos `BdayFlow.IntegrationTests` e `BdayFlow.Worker.Tests` (`WorkerConsumerTests`, `OutboxTests` e os testes da garantia de envio/Mailpit) utilizam **Testcontainers** e exigem o **Docker em execução** para subir containers temporários de PostgreSQL, RabbitMQ e Mailpit.
 
 ### Frontend
 
@@ -121,6 +121,8 @@ npx ng build --configuration production
 
 - **Separação entre fila de execução e fila de e-mails com padrão Outbox:** o agendador, o endpoint `POST /api/v1/rotinas/aniversariantes/execucoes` e o processador da rotina não publicam direto no RabbitMQ. Eles persistem mensagens (`SolicitarExecucaoAniversariantes` e `EnviarEmailAniversariante`) na tabela `mensagens_outbox` do PostgreSQL pelo `OutboxPublisher` (na seleção diária, o lote de e-mails é gravado de uma vez). O `RelayOutboxBackgroundService` no Worker lê pendências em lotes com `FOR UPDATE SKIP LOCKED`, publica no RabbitMQ com confirmação do broker (`publisher confirms`) e só então marca `processado_em` — garantindo entrega *at-least-once* ao broker mesmo com queda de processo ou indisponibilidade temporária do RabbitMQ.
   - *Alternativa descartada:* publicar diretamente no RabbitMQ dentro da requisição HTTP ou durante o loop de seleção de aniversariantes (risco de perda ou publicação parcial em quedas), ou processar o envio de forma síncrona na API.
+- **Garantia efetiva no envio SMTP (sem provedor com idempotency key):** cada e-mail sai com `Message-ID` determinístico (`aniversario-{usuarioId}-{ano}`), alinhado à unicidade `(usuario_id, ano)`. A tentativa é persistida como `Pendente` antes do SMTP; ao reprocessar uma tentativa em aberto (queda antes da confirmação no banco) ou diante de falha/timeout ambíguo, o Worker consulta a API do Mailpit (`Mailpit:BaseUrl`, busca por `Message-ID`) e, se a mensagem já foi aceita, confirma `Enviado` sem reenviar. Isso fecha a janela de duplicata no ambiente com Mailpit.
+  - *Limite residual:* SMTP não tem deduplicação nativa; se o Mailpit estiver inacessível para confirmação, o fluxo degrada para *at-least-once* (reenvio possível) para evitar perda.
 - **Retry com intervalo crescente via filas com TTL e Dead-Letter:** falhas temporárias são republicadas em filas de espera (`retry.1`, `retry.2`, ...) com `x-message-ttl` exponencial (`5s * 2^(tentativa-1)`) e `dead-letter-routing-key` apontando de volta para a fila principal; ao esgotar `Notificacoes:MaxTentativas` (ou em payload inválido), a mensagem vai para a fila `.dead` e a notificação é marcada como `Falha`.
   - *Alternativa descartada:* `Thread.Sleep`/`Task.Delay` no consumidor (bloquearia canais/threads em falhas prolongadas) ou plugin `rabbitmq_delayed_message_exchange` (exigiria imagem customizada do RabbitMQ).
 - **Idempotência garantida no banco:** além da verificação prévia no consumidor, a tabela `notificacoes_aniversario` possui índice único composto `(usuario_id, ano)` (`ux_notificacoes_usuario_ano`), impedindo envios duplicados no mesmo ano mesmo sob concorrência ou reentrega de mensagem.
@@ -134,8 +136,6 @@ npx ng build --configuration production
 - **`System.Net.Mail.SmtpClient` e limite de 10 dígitos em `numero`:** o `SmtpClient` foi mantido pela simplicidade de integração sem dependências adicionais contra o Mailpit (alternativa mais moderna para produção: `MailKit`); o campo `numero` do endereço limita a 10 dígitos numéricos na modelagem do banco para compatibilidade predial padrão.
 
 ## O que ficou pendente / melhorias futuras
-
-- **Confirmação pós-SMTP (garantia efetiva sem provedor com idempotency key):** a publicação banco↔RabbitMQ já é coberta pelo Outbox. No envio, cada e-mail sai com `Message-ID` determinístico (`aniversario-{usuarioId}-{ano}`), alinhado à unicidade `(usuario_id, ano)`. O registro é marcado como tentativa pendente antes do SMTP; ao reprocessar uma tentativa “em voo” antiga, o Worker consulta o Mailpit (`Mailpit:BaseUrl`, busca por `Message-ID`) e, se a mensagem já foi aceita, apenas confirma `Enviado` no banco (sem reenviar). Como o SMTP não oferece deduplicação nativa, isso dá idempotência efetiva no ambiente com Mailpit; a janela remanescente sem Mailpit acessível permanece *at-least-once*.
 - **Observabilidade e correlação distribuída:** propagação explícita de `CorrelationId` / `traceId` da API para os headers das mensagens RabbitMQ e logs estruturados (ex.: OpenTelemetry / Serilog) no Worker.
 - **Autenticação e autorização:** proteção dos endpoints administrativos da API com JWT/OAuth2.
 - **Cache de CEP no backend:** expor endpoint proxy/cache na API para consultas de CEP em vez de o frontend chamar diretamente o ViaCEP.
