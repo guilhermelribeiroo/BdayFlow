@@ -49,6 +49,59 @@ services:
       timeout: 5s
       retries: 10
 
+  # ---------------------------------------------------------------- observabilidade
+  # A API e o Worker exportam OTLP para o Collector, que faz o fan-out:
+  # traces -> Tempo e métricas -> endpoint Prometheus (raspado pelo Prometheus).
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC (útil para rodar a API/Worker fora do compose)
+      - "4318:4318"   # OTLP HTTP
+      - "8889:8889"   # métricas no formato Prometheus
+    depends_on:
+      - tempo
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempodata:/var/tempo
+    ports:
+      - "3200:3200"   # API/UI de consulta de traces
+
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheusdata:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - otel-collector
+
+  grafana:
+    image: grafana/grafana:11.4.8
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - tempo
+
   # ---------------------------------------------------------------- aplicacao
    # O nome do servico precisa continuar "api": o nginx do frontend encaminha /api/ para http://api:8080
   api:
@@ -66,11 +119,15 @@ services:
       Smtp__Host: mailpit
       Smtp__Port: "1025"
       Smtp__Remetente: ${SMTP_REMETENTE:-parabens@bdayflow.local}
+      # Export OTLP para o OpenTelemetry Collector (traces -> Tempo, métricas -> Prometheus).
+      OpenTelemetry__OtlpEndpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     ports:
       - "8080:8080"   # Swagger em http://localhost:8080/swagger
     healthcheck:
@@ -110,6 +167,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
       interval: 10s
@@ -135,3 +194,6 @@ services:
 volumes:
   pgdata:
   rabbitdata:
+  prometheusdata:
+  grafanadata:
+  tempodata:

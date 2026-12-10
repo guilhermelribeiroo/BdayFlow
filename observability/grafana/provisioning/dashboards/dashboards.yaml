@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: BdayFlow
+    orgId: 1
+    folder: BdayFlow
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

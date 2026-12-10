@@ -42,6 +42,9 @@ docker compose down -v
 - **API e Swagger:** http://localhost:8080/swagger
 - **Caixa de e-mail de desenvolvimento (Mailpit):** http://localhost:8025
 - **RabbitMQ Management:** http://localhost:15672
+- **Grafana (métricas e traces):** http://localhost:3000 (usuário/senha padrão `admin`/`admin`)
+- **Prometheus:** http://localhost:9090
+- **Tempo (API de traces):** http://localhost:3200
 
 O Mailpit apenas captura e-mails para desenvolvimento; nÃ£o os envia para destinatÃ¡rios externos.
 
@@ -82,6 +85,34 @@ No RabbitMQ Management (`http://localhost:15672`, usuÃ¡rio `bdayflowuser` e se
 - `bdayflow.emails.aniversariantes.retry.1`, `.retry.2`, etc.: mensagens aguardando nova tentativa com atraso exponencial (`5s`, `10s`, `20s`, ...).
 
 Se o RabbitMQ jÃ¡ foi iniciado com outras credenciais, o volume `rabbitdata` preserva o usuÃ¡rio anterior; atualize o usuÃ¡rio no broker ou recrie o volume (`docker compose down -v`).
+
+> Para um roteiro passo a passo de como validar a outbox e a entrega garantida ao RabbitMQ, consulte [docs/como-testar-outbox.md](./docs/como-testar-outbox.md).
+
+## Observabilidade (OpenTelemetry, Prometheus, Grafana e Tempo)
+
+A stack de observabilidade sobe junto com o `docker compose up`. O fluxo é:
+
+```text
+API / Worker --OTLP--> OpenTelemetry Collector --+--> Tempo      (traces)
+                                                 +--> Prometheus (métricas) --> Grafana
+```
+
+- **OpenTelemetry Collector** (`otel-collector`, portas `4317`/`4318` OTLP e `8889` métricas Prometheus): recebe OTLP da API e do Worker e faz o fan-out para Tempo e Prometheus. A configuração está em [`observability/otel-collector/config.yaml`](./observability/otel-collector/config.yaml).
+- **Tempo** (`tempo`, porta `3200`): armazena os traces (`bdayflow-api` e `bdayflow-worker`).
+- **Prometheus** (`prometheus`, porta `9090`): raspa as métricas do Collector (`observability/prometheus/prometheus.yml`), incluindo os contadores `bdayflow.outbox.publicadas/falhas` e `bdayflow.emails.processados/falhas` (exportados como `bdayflow_*_total`).
+- **Grafana** (`grafana`, porta `3000`): já provisionado com os datasources Prometheus e Tempo (com correlação traces → métricas e service map) e o dashboard **BdayFlow — Visão geral**.
+
+O endpoint OTLP é definido pela variável `OTEL_EXPORTER_OTLP_ENDPOINT` (padrão `http://otel-collector:4317`). Para rodar a API/Worker fora do compose apontando para o Collector local, use `OpenTelemetry:OtlpEndpoint=http://localhost:4317`. Sem endpoint configurado, a instrumentação continua ativa, mas sem exportar.
+
+Para conferir que está funcionando:
+
+```powershell
+docker compose logs -f otel-collector
+# métricas cruas no formato Prometheus:
+Invoke-WebRequest http://localhost:8889/metrics -UseBasicParsing | Select-Object -ExpandProperty Content
+```
+
+No Grafana, use **Explore** com o datasource **Tempo** e a query TraceQL `{}` para listar os traces recentes; as métricas aparecem no datasource **Prometheus** e no dashboard provisionado.
 
 ## Testes
 
@@ -136,7 +167,7 @@ npx ng build --configuration production
 - **`System.Net.Mail.SmtpClient` e limite de 10 dÃ­gitos em `numero`:** o `SmtpClient` foi mantido pela simplicidade de integraÃ§Ã£o sem dependÃªncias adicionais contra o Mailpit (alternativa mais moderna para produÃ§Ã£o: `MailKit`); o campo `numero` do endereÃ§o limita a 10 dÃ­gitos numÃ©ricos na modelagem do banco para compatibilidade predial padrÃ£o.
 
 ## O que ficou pendente / melhorias futuras
-- **Observabilidade e correlação distribuída:** cada execução carrega um `CorrelationId`/`traceId` (requisição HTTP/`Activity` ou gerado pelo agendador), persistido na `mensagens_outbox` e propagado ao RabbitMQ (`CorrelationId` + header `x-correlation-id`). Consumidores extraem o id, abrem escopo de log estruturado (`CorrelationId`, fila, `UsuarioId`/`Ano`, tentativa/resultado) e criam `Activity` para rastreio. OpenTelemetry (traces/métricas, export OTLP opcional via `OpenTelemetry:OtlpEndpoint`/`OTEL_EXPORTER_OTLP_ENDPOINT`) instrumenta ASP.NET Core/HTTP/runtime e expõe contadores `bdayflow.outbox.publicadas/falhas` e `bdayflow.emails.processados/falhas`.
+- **Observabilidade e correlação distribuída (implementada):** cada execução carrega um `CorrelationId`/`traceId` (requisição HTTP/`Activity` ou gerado pelo agendador), persistido na `mensagens_outbox` e propagado ao RabbitMQ (`CorrelationId` + header `x-correlation-id`). Consumidores extraem o id, abrem escopo de log estruturado (`CorrelationId`, fila, `UsuarioId`/`Ano`, tentativa/resultado) e criam `Activity` para rastreio. A instrumentação OpenTelemetry (ASP.NET Core/HTTP/runtime) expõe os contadores `bdayflow.outbox.publicadas/falhas` e `bdayflow.emails.processados/falhas` e exporta via OTLP (`OpenTelemetry:OtlpEndpoint`/`OTEL_EXPORTER_OTLP_ENDPOINT`) para o Collector local, que alimenta Prometheus/Grafana (métricas) e Tempo (traces). Ver [Observabilidade](#observabilidade-opentelemetry-prometheus-grafana-e-tempo).
 - **AutenticaÃ§Ã£o e autorizaÃ§Ã£o:** proteÃ§Ã£o dos endpoints administrativos da API com JWT/OAuth2.
 - **Cache de CEP no backend:** expor endpoint proxy/cache na API para consultas de CEP em vez de o frontend chamar diretamente o ViaCEP.
 - **Pipeline de CI e testes E2E:** workflow (ex.: GitHub Actions) executando build, testes unitÃ¡rios/integraÃ§Ã£o/frontend e suÃ­te E2E (Playwright ou Cypress).
