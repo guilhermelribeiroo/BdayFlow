@@ -1,0 +1,1866 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "BdayFlow API",
+    "description": "Cadastro de usuários e endereços do BdayFlow. Erros seguem o formato Problem Details (RFC 9457).",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/"
+    }
+  ],
+  "paths": {
+    "/api/v1/notificacoes": {
+      "get": {
+        "tags": [
+          "Notificacoes"
+        ],
+        "summary": "Lista o histórico paginado de notificações, filtrado por data e status.",
+        "parameters": [
+          {
+            "name": "Data",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/StatusNotificacao"
+            }
+          },
+          {
+            "name": "Pagina",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "TamanhoPagina",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de notificações retornada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfNotificacaoResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 1,
+                      "usuarioId": 1,
+                      "usuarioNome": "Ana Aniversariante",
+                      "email": "aniversariante.hoje@exemplo.com",
+                      "ano": 2026,
+                      "dataReferencia": "2026-12-10",
+                      "status": "Enviado",
+                      "tentativas": 1,
+                      "dataEnvio": "2026-12-10T11:00:05Z",
+                      "erro": null
+                    }
+                  ],
+                  "pagina": 1,
+                  "tamanhoPagina": 10,
+                  "total": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros de consulta inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/notificacoes",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/notificacoes",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotinas/aniversariantes/execucoes": {
+      "post": {
+        "tags": [
+          "Rotinas"
+        ],
+        "summary": "Enfileira a rotina de aniversariantes para a data informada ou para hoje.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExecutarRotinaRequest"
+                  }
+                ]
+              },
+              "example": {
+                "data": "2026-12-10"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExecutarRotinaRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExecutarRotinaRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A execução foi publicada na fila.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "dataReferencia": "2026-12-10"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo da requisição inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/rotinas/aniversariantes/execucoes",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/rotinas/aniversariantes/execucoes",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Lista usuários com paginação e filtros opcionais.",
+        "parameters": [
+          {
+            "name": "Nome",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Email",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Genero",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Genero"
+            }
+          },
+          {
+            "name": "MesAniversario",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Pagina",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "TamanhoPagina",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de usuários retornada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfUsuarioResumo"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 1,
+                      "nome": "Ana",
+                      "sobrenome": "Silva",
+                      "email": "ana.silva@exemplo.com",
+                      "genero": "Feminino",
+                      "dataNascimento": "1990-05-20"
+                    }
+                  ],
+                  "pagina": 1,
+                  "tamanhoPagina": 10,
+                  "total": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros de consulta inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/usuarios",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Cadastra um usuário com ao menos um endereço.",
+        "description": "O e-mail deve ser único (sem diferenciar maiúsculas de minúsculas). O CEP é enviado com\n8 dígitos, sem máscara. Com mais de um endereço, exatamente um deve ter `principal` verdadeiro.\n\nExemplo:\n\n    {\n      \"nome\": \"Ana\",\n      \"sobrenome\": \"Silva\",\n      \"email\": \"ana.silva@exemplo.com\",\n      \"genero\": \"Feminino\",\n      \"dataNascimento\": \"1990-05-20\",\n      \"enderecos\": [\n        {\n          \"cep\": \"89010000\",\n          \"logradouro\": \"Rua XV de Novembro\",\n          \"numero\": \"100\",\n          \"complemento\": \"Sala 2\",\n          \"bairro\": \"Centro\",\n          \"cidade\": \"Blumenau\",\n          \"uf\": \"SC\",\n          \"principal\": true\n        }\n      ]\n    }",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarUsuarioRequest"
+              },
+              "example": {
+                "nome": "Ana",
+                "sobrenome": "Silva",
+                "email": "ana.silva@exemplo.com",
+                "genero": "Feminino",
+                "dataNascimento": "1990-05-20",
+                "enderecos": [
+                  {
+                    "cep": "89010000",
+                    "logradouro": "Rua XV de Novembro",
+                    "numero": "100",
+                    "complemento": "Sala 2",
+                    "bairro": "Centro",
+                    "cidade": "Blumenau",
+                    "uf": "SC",
+                    "principal": true
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarUsuarioRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarUsuarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário criado. O cabeçalho Location aponta para o recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioResponse"
+                },
+                "example": {
+                  "id": 1,
+                  "nome": "Ana",
+                  "sobrenome": "Silva",
+                  "email": "ana.silva@exemplo.com",
+                  "genero": "Feminino",
+                  "dataNascimento": "1990-05-20",
+                  "dataCadastro": "2026-12-10T11:00:00Z",
+                  "dataAtualizacao": "2026-12-10T11:00:00Z",
+                  "enderecos": [
+                    {
+                      "id": 10,
+                      "usuarioId": 1,
+                      "cep": "89010000",
+                      "logradouro": "Rua XV de Novembro",
+                      "numero": "100",
+                      "complemento": "Sala 2",
+                      "bairro": "Centro",
+                      "cidade": "Blumenau",
+                      "uf": "SC",
+                      "principal": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados de entrada inválidos (lista de campos e mensagens em errors).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/usuarios",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe um usuário com este e-mail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "title": "Conflito",
+                  "status": 409,
+                  "detail": "Já existe um usuário cadastrado com este e-mail.",
+                  "instance": "/api/v1/usuarios",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "email": [
+                      "Já existe um usuário cadastrado com este e-mail."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra de negócio violada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Regra de negócio violada",
+                  "status": 422,
+                  "detail": "Não é permitido remover o único endereço do usuário.",
+                  "instance": "/api/v1/usuarios",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{id}": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Obtém um usuário e seus endereços.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador do usuário.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuário encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioResponse"
+                },
+                "example": {
+                  "id": 1,
+                  "nome": "Ana",
+                  "sobrenome": "Silva",
+                  "email": "ana.silva@exemplo.com",
+                  "genero": "Feminino",
+                  "dataNascimento": "1990-05-20",
+                  "dataCadastro": "2026-12-10T11:00:00Z",
+                  "dataAtualizacao": "2026-12-10T11:00:00Z",
+                  "enderecos": [
+                    {
+                      "id": 10,
+                      "usuarioId": 1,
+                      "cep": "89010000",
+                      "logradouro": "Rua XV de Novembro",
+                      "numero": "100",
+                      "complemento": "Sala 2",
+                      "bairro": "Centro",
+                      "cidade": "Blumenau",
+                      "uf": "SC",
+                      "principal": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "Usuário não encontrado.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Atualiza os dados pessoais de um usuário, sem alterar seus endereços.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador do usuário.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Token de cancelamento da requisição.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarUsuarioRequest"
+              },
+              "example": {
+                "nome": "Ana",
+                "sobrenome": "Silva",
+                "email": "ana.silva@exemplo.com",
+                "genero": "PrefiroNaoInformar",
+                "dataNascimento": "1990-05-20"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarUsuarioRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarUsuarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Usuário atualizado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioResponse"
+                },
+                "example": {
+                  "id": 1,
+                  "nome": "Ana",
+                  "sobrenome": "Silva",
+                  "email": "ana.silva@exemplo.com",
+                  "genero": "Feminino",
+                  "dataNascimento": "1990-05-20",
+                  "dataCadastro": "2026-12-10T11:00:00Z",
+                  "dataAtualizacao": "2026-12-10T11:00:00Z",
+                  "enderecos": [
+                    {
+                      "id": 10,
+                      "usuarioId": 1,
+                      "cep": "89010000",
+                      "logradouro": "Rua XV de Novembro",
+                      "numero": "100",
+                      "complemento": "Sala 2",
+                      "bairro": "Centro",
+                      "cidade": "Blumenau",
+                      "uf": "SC",
+                      "principal": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados de entrada inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "Usuário não encontrado.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe outro usuário com este e-mail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "title": "Conflito",
+                  "status": 409,
+                  "detail": "Já existe um usuário cadastrado com este e-mail.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "email": [
+                      "Já existe um usuário cadastrado com este e-mail."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra de negócio violada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Regra de negócio violada",
+                  "status": 422,
+                  "detail": "Não é permitido remover o único endereço do usuário.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Remove um usuário, seus endereços e seu histórico de notificações.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador do usuário.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Usuário removido com sucesso.",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "Usuário não encontrado.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios/{id}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{id}/enderecos": {
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Adiciona um endereço ao usuário.\nO cabeçalho Location aponta para o recurso do usuário, que agrega seus endereços.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador do usuário.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Token de cancelamento da requisição.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarEnderecoRequest"
+              },
+              "example": {
+                "cep": "89010000",
+                "logradouro": "Rua XV de Novembro",
+                "numero": "100",
+                "complemento": "Sala 2",
+                "bairro": "Centro",
+                "cidade": "Blumenau",
+                "uf": "SC",
+                "principal": true
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarEnderecoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarEnderecoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Endereço criado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnderecoResponse"
+                },
+                "example": {
+                  "id": 10,
+                  "usuarioId": 1,
+                  "cep": "89010000",
+                  "logradouro": "Rua XV de Novembro",
+                  "numero": "100",
+                  "complemento": "Sala 2",
+                  "bairro": "Centro",
+                  "cidade": "Blumenau",
+                  "uf": "SC",
+                  "principal": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados de entrada inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "Usuário não encontrado.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra de negócio violada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Regra de negócio violada",
+                  "status": 422,
+                  "detail": "Não é permitido remover o único endereço do usuário.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{id}/enderecos/{enderecoId}": {
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Atualiza um endereço pertencente ao usuário.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador do usuário.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "enderecoId",
+            "in": "path",
+            "description": "Identificador do endereço.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Token de cancelamento da requisição.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarEnderecoRequest"
+              },
+              "example": {
+                "cep": "89010000",
+                "logradouro": "Rua XV de Novembro",
+                "numero": "100",
+                "complemento": "Sala 2",
+                "bairro": "Centro",
+                "cidade": "Blumenau",
+                "uf": "SC",
+                "principal": true
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarEnderecoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarEnderecoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Endereço atualizado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnderecoResponse"
+                },
+                "example": {
+                  "id": 10,
+                  "usuarioId": 1,
+                  "cep": "89010000",
+                  "logradouro": "Rua XV de Novembro",
+                  "numero": "100",
+                  "complemento": "Sala 2",
+                  "bairro": "Centro",
+                  "cidade": "Blumenau",
+                  "uf": "SC",
+                  "principal": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados de entrada inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+                  "errors": {
+                    "enderecos[0].cep": [
+                      "O CEP deve conter exatamente 8 dígitos, sem máscara."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário ou endereço não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "Usuário não encontrado.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra de negócio violada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Regra de negócio violada",
+                  "status": 422,
+                  "detail": "Não é permitido remover o único endereço do usuário.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Remove um endereço. O usuário deve manter ao menos um endereço.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador do usuário.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "enderecoId",
+            "in": "path",
+            "description": "Identificador do endereço.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Endereço removido com sucesso.",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Usuário ou endereço não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "Usuário não encontrado.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra de negócio violada (por exemplo, único endereço ou principal).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Regra de negócio violada",
+                  "status": 422,
+                  "detail": "Não é permitido remover o único endereço do usuário.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AtualizarUsuarioRequest": {
+        "required": [
+          "nome",
+          "sobrenome",
+          "email",
+          "genero",
+          "dataNascimento"
+        ],
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sobrenome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genero": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Genero"
+              }
+            ]
+          },
+          "dataNascimento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "CriarEnderecoRequest": {
+        "required": [
+          "cep",
+          "logradouro",
+          "numero",
+          "complemento",
+          "bairro",
+          "cidade",
+          "uf",
+          "principal"
+        ],
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logradouro": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "complemento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bairro": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cidade": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uf": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "principal": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CriarUsuarioRequest": {
+        "required": [
+          "nome",
+          "sobrenome",
+          "email",
+          "genero",
+          "dataNascimento",
+          "enderecos"
+        ],
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sobrenome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genero": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Genero"
+              }
+            ]
+          },
+          "dataNascimento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "enderecos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CriarEnderecoRequest"
+            }
+          }
+        }
+      },
+      "EnderecoResponse": {
+        "required": [
+          "id",
+          "usuarioId",
+          "cep",
+          "logradouro",
+          "numero",
+          "complemento",
+          "bairro",
+          "cidade",
+          "uf",
+          "principal"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "usuarioId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "cep": {
+            "type": "string"
+          },
+          "logradouro": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bairro": {
+            "type": "string"
+          },
+          "cidade": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "principal": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ExecutarRotinaRequest": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "Genero": {
+        "enum": [
+          "Masculino",
+          "Feminino",
+          "Outro",
+          "PrefiroNaoInformar"
+        ]
+      },
+      "NotificacaoResponse": {
+        "required": [
+          "id",
+          "usuarioId",
+          "usuarioNome",
+          "email",
+          "ano",
+          "dataReferencia",
+          "status",
+          "tentativas",
+          "dataEnvio",
+          "erro"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "usuarioId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "usuarioNome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "ano": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dataReferencia": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusNotificacao"
+          },
+          "tentativas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dataEnvio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "erro": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PagedResultOfNotificacaoResponse": {
+        "required": [
+          "items",
+          "pagina",
+          "tamanhoPagina",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificacaoResponse"
+            }
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tamanhoPagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResultOfUsuarioResumo": {
+        "required": [
+          "items",
+          "pagina",
+          "tamanhoPagina",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioResumo"
+            }
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tamanhoPagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StatusNotificacao": {
+        "enum": [
+          "Pendente",
+          "Enviado",
+          "Falha"
+        ]
+      },
+      "UsuarioResponse": {
+        "required": [
+          "id",
+          "nome",
+          "sobrenome",
+          "email",
+          "genero",
+          "dataNascimento",
+          "dataCadastro",
+          "dataAtualizacao",
+          "enderecos"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "sobrenome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "genero": {
+            "$ref": "#/components/schemas/Genero"
+          },
+          "dataNascimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataCadastro": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataAtualizacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enderecos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnderecoResponse"
+            }
+          }
+        }
+      },
+      "UsuarioResumo": {
+        "required": [
+          "id",
+          "nome",
+          "sobrenome",
+          "email",
+          "genero",
+          "dataNascimento"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "sobrenome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "genero": {
+            "$ref": "#/components/schemas/Genero"
+          },
+          "dataNascimento": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Notificacoes"
+    },
+    {
+      "name": "Rotinas"
+    },
+    {
+      "name": "Usuarios"
+    }
+  ]
+}
