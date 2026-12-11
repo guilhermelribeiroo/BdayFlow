@@ -45,7 +45,7 @@ public sealed class NotificacaoAniversarioConfiguration
         builder.Property(x => x.Erro)
             .HasColumnName("erro");
 
-        // Um usuário só é parabenizado uma vez por ano: garantia no banco (PDF, 3.1 e 5.2).
+        // Um usuário só é parabenizado uma vez por ano: garantia no banco.
         builder.HasIndex(x => new { x.UsuarioId, x.Ano })
             .IsUnique()
             .HasDatabaseName("ux_notificacoes_usuario_ano");

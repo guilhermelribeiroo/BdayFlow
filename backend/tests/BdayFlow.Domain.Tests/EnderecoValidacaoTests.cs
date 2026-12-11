@@ -66,7 +66,7 @@ public class EnderecoValidacaoTests
     }
 
     [Fact]
-    public void Limites_de_tamanho_do_pdf_sao_respeitados()
+    public void Limites_de_tamanho_do_endereco_sao_respeitados()
     {
         DadosEndereco Com(string logradouro, string? complemento, string bairro, string cidade) =>
             new("89010000", logradouro, "10", complemento, bairro, cidade, "SC", true);

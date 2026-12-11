@@ -8,7 +8,7 @@ public sealed class EnderecoConfiguration : IEntityTypeConfiguration<Endereco>
 {
     public void Configure(EntityTypeBuilder<Endereco> builder)
     {
-        // Formatos do PDF garantidos também no banco: CEP com 8 dígitos e número só com dígitos.
+        // Formatos garantidos também no banco: CEP com 8 dígitos e número só com dígitos.
         builder.ToTable("enderecos", tabela =>
         {
             tabela.HasCheckConstraint("ck_enderecos_cep", "cep ~ '^[0-9]{8}$'");

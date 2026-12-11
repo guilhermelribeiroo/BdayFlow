@@ -56,7 +56,7 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
             .HasColumnName("data_atualizacao")
             .IsRequired();
 
-        // Remover o usuário remove seus endereços (PDF, seção 3.3).
+        // Remover o usuário remove seus endereços.
         builder.HasMany(x => x.Enderecos)
             .WithOne(x => x.Usuario)
             .HasForeignKey(x => x.UsuarioId)

@@ -82,7 +82,7 @@ public class CriarEnderecoValidatorTests
     }
 
     [Fact]
-    public async Task Limites_de_tamanho_do_pdf_sao_respeitados()
+    public async Task Limites_de_tamanho_sao_respeitados()
     {
         var noLimite = Requests.Endereco() with
         {

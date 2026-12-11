@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace BdayFlow.API.ErrorHandling;
 
 /// <summary>
-/// Converte exceções em respostas Problem Details, com o status HTTP do PDF:
+/// Converte exceções em respostas Problem Details:
 /// 400 validação, 404 não encontrado, 409 conflito, 422 regra de negócio e 500 inesperado.
 /// </summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler

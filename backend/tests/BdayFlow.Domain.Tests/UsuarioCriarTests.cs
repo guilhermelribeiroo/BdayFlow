@@ -160,7 +160,7 @@ public class UsuarioCriarTests
     }
 
     [Fact]
-    public void Genero_tem_exatamente_os_valores_do_pdf() =>
+    public void Genero_possui_valores_corretos() =>
         Assert.Equal(
             new[] { "Feminino", "Masculino", "Outro", "PrefiroNaoInformar" },
             Enum.GetNames<Genero>().OrderBy(n => n));
