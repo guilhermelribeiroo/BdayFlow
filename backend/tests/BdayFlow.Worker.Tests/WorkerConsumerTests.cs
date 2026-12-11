@@ -4,6 +4,7 @@ using System.Text.Json;
 using BdayFlow.Application.Rotinas;
 using BdayFlow.Domain.Entities;
 using BdayFlow.Domain.Enums;
+using BdayFlow.Infrastructure.Messaging;
 using BdayFlow.Infrastructure.Persistence;
 using BdayFlow.Worker;
 using BdayFlow.Worker.Servicos;
@@ -80,7 +81,7 @@ public sealed class WorkerConsumerTests
         var corpoDeadLetter = await AguardarMensagemAsync(FilasAniversariantes.EmailsDeadLetter);
         var mensagem = JsonSerializer.Deserialize<EnviarEmailAniversariante>(
             corpoDeadLetter,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            SerializacaoMensagem.Padrao);
 
         Assert.Equal(3, notificacao.Tentativas);
         Assert.False(string.IsNullOrWhiteSpace(notificacao.Erro));

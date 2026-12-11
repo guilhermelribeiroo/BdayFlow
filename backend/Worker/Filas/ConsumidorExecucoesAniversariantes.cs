@@ -1,6 +1,6 @@
-﻿using System.Diagnostics;
-using System.Text.Json;
+﻿using System.Text.Json;
 using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Messaging;
 using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Worker.Health;
@@ -20,45 +20,33 @@ internal sealed class ConsumidorExecucoesAniversariantes(
     WorkerHealthState healthState,
     ILogger<ConsumidorExecucoesAniversariantes> logger) : BackgroundService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var conexao = await RabbitMqConexoes.CriarConexaoComRetryAsync(
             configuration, FilasAniversariantes.Execucoes, logger, stoppingToken);
         using var canal = conexao.CreateModel();
-        canal.QueueDeclare(
-            FilasAniversariantes.ExecucoesDeadLetter,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            arguments: null);
-        canal.QueueDeclare(
-            FilasAniversariantes.Execucoes,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            arguments: null);
+        RabbitMqConexoes.DeclararFila(canal, FilasAniversariantes.ExecucoesDeadLetter);
+        RabbitMqConexoes.DeclararFila(canal, FilasAniversariantes.Execucoes);
         canal.ConfirmSelect();
         canal.BasicQos(prefetchSize: 0, prefetchCount: 1, global: false);
 
         var consumidor = new AsyncEventingBasicConsumer(canal);
         consumidor.Received += async (_, entrega) =>
         {
-            var correlationId = ObterCorrelationId(entrega);
+            var correlationId = ConsumoMensagens.ObterCorrelationId(entrega.BasicProperties);
             using var escopoLog = logger.BeginScope(new Dictionary<string, object?>
             {
                 ["CorrelationId"] = correlationId,
                 ["Fila"] = FilasAniversariantes.Execucoes
             });
-            using var atividade = IniciarAtividade("rabbitmq.consume execucoes", correlationId, FilasAniversariantes.Execucoes);
+            using var atividade = ConsumoMensagens.IniciarAtividade("rabbitmq.consume execucoes", correlationId, FilasAniversariantes.Execucoes);
 
             SolicitarExecucaoAniversariantes? mensagem;
             try
             {
                 mensagem = JsonSerializer.Deserialize<SolicitarExecucaoAniversariantes>(
                     entrega.Body.Span,
-                    JsonOptions);
+                    SerializacaoMensagem.Padrao);
                 if (mensagem is null || mensagem.DataReferencia == default)
                     throw new JsonException("A mensagem de execução está incompleta.");
             }
@@ -67,7 +55,7 @@ internal sealed class ConsumidorExecucoesAniversariantes(
                 logger.LogError(ex, "Mensagem inválida na fila de execuções; enviando para dead-letter. CorrelationId={CorrelationId}.", correlationId);
                 try
                 {
-                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.ExecucoesDeadLetter, correlationId);
+                    ConsumoMensagens.MoverParaDeadLetter(canal, entrega, FilasAniversariantes.ExecucoesDeadLetter, correlationId);
                 }
                 catch (Exception deadLetterException)
                 {
@@ -120,72 +108,5 @@ internal sealed class ConsumidorExecucoesAniversariantes(
         healthState.MarcarConsumidorExecucoesPronto();
 
         await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken);
-    }
-
-    private static void MoverParaDeadLetter(
-        IModel canal,
-        BasicDeliverEventArgs entrega,
-        string filaDeadLetter,
-        string? correlationId)
-    {
-        var propriedades = canal.CreateBasicProperties();
-        propriedades.Persistent = true;
-        propriedades.ContentType = entrega.BasicProperties.ContentType;
-        if (!string.IsNullOrWhiteSpace(correlationId))
-        {
-            propriedades.CorrelationId = correlationId;
-            propriedades.Headers ??= new Dictionary<string, object>();
-            propriedades.Headers["x-correlation-id"] = correlationId;
-        }
-        canal.BasicPublish(
-            exchange: string.Empty,
-            routingKey: filaDeadLetter,
-            mandatory: true,
-            basicProperties: propriedades,
-            body: entrega.Body);
-        canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
-        canal.BasicAck(entrega.DeliveryTag, multiple: false);
-    }
-
-    private static string? ObterCorrelationId(BasicDeliverEventArgs entrega)
-    {
-        var props = entrega.BasicProperties;
-        if (!string.IsNullOrWhiteSpace(props?.CorrelationId))
-            return props.CorrelationId;
-
-        if (props?.Headers is { } headers && headers.TryGetValue("x-correlation-id", out var valor))
-        {
-            return valor switch
-            {
-                byte[] bytes => System.Text.Encoding.UTF8.GetString(bytes),
-                string texto => texto,
-                _ => valor?.ToString()
-            };
-        }
-
-        return null;
-    }
-
-    private static Activity? IniciarAtividade(string nome, string? correlationId, string fila)
-    {
-        ActivityContext parent = default;
-        var temPai = !string.IsNullOrWhiteSpace(correlationId) &&
-                     ActivityContext.TryParse(correlationId, null, out parent);
-        var atividade = temPai
-            ? BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer, parent)
-            : BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer);
-
-        if (atividade is not null)
-        {
-            atividade.SetTag("messaging.system", "rabbitmq");
-            atividade.SetTag("messaging.destination", fila);
-            if (!string.IsNullOrWhiteSpace(correlationId))
-                atividade.SetTag("messaging.correlation_id", correlationId);
-        }
-
-        if (!temPai && !string.IsNullOrWhiteSpace(correlationId))
-            atividade?.SetTag("correlation.id", correlationId);
-
-        return atividade;
     }
 }

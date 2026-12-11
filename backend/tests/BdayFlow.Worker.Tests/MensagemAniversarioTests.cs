@@ -1,6 +1,6 @@
 using BdayFlow.Domain.Entities;
 using BdayFlow.Domain.Enums;
-using BdayFlow.Worker.Filas;
+using BdayFlow.Infrastructure.Messaging;
 using BdayFlow.Worker.Servicos;
 using Microsoft.Extensions.Configuration;
 using Xunit;

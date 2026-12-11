@@ -4,6 +4,7 @@ using System.Text.Json;
 using BdayFlow.Application.Rotinas;
 using BdayFlow.Domain.Entities;
 using BdayFlow.Domain.Enums;
+using BdayFlow.Infrastructure.Messaging;
 using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Worker;
 using BdayFlow.Worker.Servicos;
@@ -73,7 +74,7 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
             Assert.Equal(FilasAniversariantes.Execucoes, entrega.Fila);
             var payload = JsonSerializer.Deserialize<SolicitarExecucaoAniversariantes>(
                 entrega.Payload,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                SerializacaoMensagem.Padrao);
             Assert.Equal(dataReferencia, payload?.DataReferencia);
         }
     }

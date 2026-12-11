@@ -16,8 +16,6 @@ internal sealed class OutboxPublisher(
     IExecucaoRotinaPublisher,
     IEmailAniversariantePublisher
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     public async Task PublicarAsync(
         DateOnly dataReferencia,
         CancellationToken cancellationToken = default)
@@ -68,7 +66,7 @@ internal sealed class OutboxPublisher(
         TPayload payload,
         string? correlationId)
     {
-        var json = JsonSerializer.Serialize(payload, JsonOptions);
+        var json = JsonSerializer.Serialize(payload, SerializacaoMensagem.Padrao);
         return MensagemOutbox.Criar(
             fila,
             filaDeadLetter,

@@ -1,6 +1,6 @@
-﻿using System.Diagnostics;
-using System.Text.Json;
+﻿using System.Text.Json;
 using BdayFlow.Application.Rotinas;
+using BdayFlow.Infrastructure.Messaging;
 using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Worker.Health;
@@ -22,8 +22,6 @@ internal sealed class ConsumidorEmailsAniversariantes(
     WorkerHealthState healthState,
     ILogger<ConsumidorEmailsAniversariantes> logger) : BackgroundService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var conexao = await RabbitMqConexoes.CriarConexaoComRetryAsync(
@@ -36,20 +34,20 @@ internal sealed class ConsumidorEmailsAniversariantes(
         var consumidor = new AsyncEventingBasicConsumer(canal);
         consumidor.Received += async (_, entrega) =>
         {
-            var correlationId = ObterCorrelationId(entrega);
+            var correlationId = ConsumoMensagens.ObterCorrelationId(entrega.BasicProperties);
             using var escopoLog = logger.BeginScope(new Dictionary<string, object?>
             {
                 ["CorrelationId"] = correlationId,
                 ["Fila"] = FilasAniversariantes.Emails
             });
-            using var atividade = IniciarAtividade("rabbitmq.consume emails", correlationId, FilasAniversariantes.Emails);
+            using var atividade = ConsumoMensagens.IniciarAtividade("rabbitmq.consume emails", correlationId, FilasAniversariantes.Emails);
 
             EnviarEmailAniversariante? mensagem;
             try
             {
                 mensagem = JsonSerializer.Deserialize<EnviarEmailAniversariante>(
                     entrega.Body.Span,
-                    JsonOptions);
+                    SerializacaoMensagem.Padrao);
                 if (mensagem is null || mensagem.UsuarioId <= 0 || mensagem.DataReferencia == default)
                     throw new JsonException("A mensagem de e-mail está incompleta.");
             }
@@ -58,7 +56,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
                 logger.LogError(ex, "Mensagem inválida na fila de e-mails; enviando para dead-letter. CorrelationId={CorrelationId}.", correlationId);
                 try
                 {
-                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
+                    ConsumoMensagens.MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
                 }
                 catch (Exception deadLetterException)
                 {
@@ -99,7 +97,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
 
                 if (resultado.Definitivo)
                 {
-                    MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
+                    ConsumoMensagens.MoverParaDeadLetter(canal, entrega, FilasAniversariantes.EmailsDeadLetter, correlationId);
                     BdayFlowDiagnostics.EmailsFalhas.Add(1, new KeyValuePair<string, object?>("definitiva", true));
                     logger.LogError(
                         "E-mail do usuário {UsuarioId} (Ano={Ano}) foi enviado para dead-letter após {Tentativas} tentativas. CorrelationId={CorrelationId}.",
@@ -147,27 +145,15 @@ internal sealed class ConsumidorEmailsAniversariantes(
 
     private void DeclararFilas(IModel canal)
     {
-        canal.QueueDeclare(
-            FilasAniversariantes.EmailsDeadLetter,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            arguments: null);
-        canal.QueueDeclare(
-            FilasAniversariantes.Emails,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            arguments: null);
+        RabbitMqConexoes.DeclararFila(canal, FilasAniversariantes.EmailsDeadLetter);
+        RabbitMqConexoes.DeclararFila(canal, FilasAniversariantes.Emails);
 
         for (var tentativa = 1; tentativa < configuracaoWorker.MaxTentativas; tentativa++)
         {
             var atrasoMs = checked((int)retryDelayPolicy.GetDelay(tentativa).TotalMilliseconds);
-            canal.QueueDeclare(
+            RabbitMqConexoes.DeclararFila(
+                canal,
                 FilasAniversariantes.Retry(tentativa),
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
                 arguments: new Dictionary<string, object>
                 {
                     ["x-message-ttl"] = atrasoMs,
@@ -186,13 +172,8 @@ internal sealed class ConsumidorEmailsAniversariantes(
         var fila = FilasAniversariantes.Retry(tentativa);
         var propriedades = canal.CreateBasicProperties();
         propriedades.Persistent = true;
-        propriedades.ContentType = "application/json";
-        if (!string.IsNullOrWhiteSpace(correlationId))
-        {
-            propriedades.CorrelationId = correlationId;
-            propriedades.Headers ??= new Dictionary<string, object>();
-            propriedades.Headers["x-correlation-id"] = correlationId;
-        }
+        propriedades.ContentType = CabecalhosMensagem.ContentTypeJson;
+        CabecalhosMensagem.AplicarCorrelationId(propriedades, correlationId);
 
         canal.BasicPublish(
             exchange: string.Empty,
@@ -201,75 +182,7 @@ internal sealed class ConsumidorEmailsAniversariantes(
             basicProperties: propriedades,
             body: JsonSerializer.SerializeToUtf8Bytes(
                 mensagem,
-                JsonOptions));
+                SerializacaoMensagem.Padrao));
         canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
-    }
-
-    private static void MoverParaDeadLetter(
-        IModel canal,
-        BasicDeliverEventArgs entrega,
-        string filaDeadLetter,
-        string? correlationId)
-    {
-        var propriedades = canal.CreateBasicProperties();
-        propriedades.Persistent = true;
-        propriedades.ContentType = entrega.BasicProperties.ContentType;
-        if (!string.IsNullOrWhiteSpace(correlationId))
-        {
-            propriedades.CorrelationId = correlationId;
-            propriedades.Headers ??= new Dictionary<string, object>();
-            propriedades.Headers["x-correlation-id"] = correlationId;
-        }
-        canal.BasicPublish(
-            exchange: string.Empty,
-            routingKey: filaDeadLetter,
-            mandatory: true,
-            basicProperties: propriedades,
-            body: entrega.Body);
-        canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
-        canal.BasicAck(entrega.DeliveryTag, multiple: false);
-    }
-
-    private static string? ObterCorrelationId(BasicDeliverEventArgs entrega)
-    {
-        var props = entrega.BasicProperties;
-        if (!string.IsNullOrWhiteSpace(props?.CorrelationId))
-            return props.CorrelationId;
-
-        if (props?.Headers is { } headers && headers.TryGetValue("x-correlation-id", out var valor))
-        {
-            return valor switch
-            {
-                byte[] bytes => System.Text.Encoding.UTF8.GetString(bytes),
-                string texto => texto,
-                _ => valor?.ToString()
-            };
-        }
-
-        return null;
-    }
-
-    private static Activity? IniciarAtividade(string nome, string? correlationId, string fila)
-    {
-        ActivityContext parent = default;
-        var temPai = !string.IsNullOrWhiteSpace(correlationId) &&
-                     ActivityContext.TryParse(correlationId, null, out parent);
-        var atividade = temPai
-            ? BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer, parent)
-            : BdayFlowDiagnostics.ActivitySource.StartActivity(nome, ActivityKind.Consumer);
-
-        if (atividade is not null)
-        {
-            atividade.SetTag("messaging.system", "rabbitmq");
-            atividade.SetTag("messaging.destination", fila);
-            if (!string.IsNullOrWhiteSpace(correlationId))
-                atividade.SetTag("messaging.correlation_id", correlationId);
-        }
-
-        // Garante correlation id visível mesmo quando o pai não é W3C (ex.: agendador).
-        if (!temPai && !string.IsNullOrWhiteSpace(correlationId))
-            atividade?.SetTag("correlation.id", correlationId);
-
-        return atividade;
     }
 }

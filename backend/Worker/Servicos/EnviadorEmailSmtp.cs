@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Text;
 using BdayFlow.Domain.Entities;
+using BdayFlow.Infrastructure;
 using Microsoft.Extensions.Configuration;
 
 namespace BdayFlow.Worker.Servicos;
@@ -14,9 +15,9 @@ internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviado
         DateOnly dataReferencia,
         CancellationToken cancellationToken)
     {
-        var host = ObterObrigatorio("Smtp:Host");
-        var portText = ObterObrigatorio("Smtp:Port");
-        var remetente = ObterObrigatorio("Smtp:Remetente");
+        var host = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Host");
+        var portText = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Port");
+        var remetente = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Remetente");
 
         if (!int.TryParse(portText, out var port) || port is < 1 or > 65535)
             throw new InvalidOperationException($"A porta SMTP '{portText}' é inválida.");
@@ -52,14 +53,5 @@ internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviado
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         await cliente.SendMailAsync(mensagem, timeout.Token);
-    }
-
-    private string ObterObrigatorio(string chave)
-    {
-        var valor = configuration[chave];
-        if (string.IsNullOrWhiteSpace(valor))
-            throw new InvalidOperationException(
-                $"A configuração '{chave}' é obrigatória para o envio de e-mail.");
-        return valor;
     }
 }
