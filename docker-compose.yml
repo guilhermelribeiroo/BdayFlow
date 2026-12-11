@@ -155,6 +155,7 @@ services:
       # true = roda a rotina do dia ao subir (o avaliador vê o e-mail logo no primeiro teste; é idempotente)
       Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-true}
       Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-4}
+      Outbox__IntervaloMs: ${OUTBOX_INTERVALO_MS:-2000}
       # confirmação pós-SMTP (Mailpit) para evitar reenvio quando o processo cai após o aceite SMTP
       Mailpit__BaseUrl: ${MAILPIT_BASE_URL:-http://mailpit:8025}
     depends_on:

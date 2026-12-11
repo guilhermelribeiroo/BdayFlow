@@ -18,7 +18,7 @@ internal sealed class RelayOutboxBackgroundService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var intervaloMs = configuration.GetValue("Outbox:IntervaloMs", 500);
+        var intervaloMs = configuration.GetValue("Outbox:IntervaloMs", 2000);
         if (intervaloMs < 50)
             intervaloMs = 50;
 
