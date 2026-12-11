@@ -24,7 +24,8 @@ internal sealed class ConsumidorExecucoesAniversariantes(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var conexao = RabbitMqConexoes.Criar(configuration).CreateConnection();
+        using var conexao = await RabbitMqConexoes.CriarConexaoComRetryAsync(
+            configuration, FilasAniversariantes.Execucoes, logger, stoppingToken);
         using var canal = conexao.CreateModel();
         canal.QueueDeclare(
             FilasAniversariantes.ExecucoesDeadLetter,

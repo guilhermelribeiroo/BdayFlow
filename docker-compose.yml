@@ -29,7 +29,9 @@ services:
     volumes:
       - rabbitdata:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # ping sozinho passa quando o nó Erlang responde, antes do listener AMQP subir;
+      # exigir a porta 5672 aceitando conexão evita liberar api/worker cedo demais.
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping && bash -c 'exec 3<>/dev/tcp/127.0.0.1/5672'"]
       interval: 10s
       timeout: 10s
       retries: 10

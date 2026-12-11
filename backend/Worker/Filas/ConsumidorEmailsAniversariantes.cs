@@ -26,7 +26,8 @@ internal sealed class ConsumidorEmailsAniversariantes(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var conexao = RabbitMqConexoes.Criar(configuration).CreateConnection();
+        using var conexao = await RabbitMqConexoes.CriarConexaoComRetryAsync(
+            configuration, FilasAniversariantes.Emails, logger, stoppingToken);
         using var canal = conexao.CreateModel();
         DeclararFilas(canal);
         canal.ConfirmSelect();
