@@ -15,7 +15,6 @@ internal static class WorkerDependencyInjection
         IConfiguration configuration,
         bool incluirAgendador = true)
     {
-        services.AddSingleton<TimeProvider>(TimeProvider.System);
         services.AddSingleton(ConfiguracaoWorker.Ler(configuration));
         services.AddSingleton<WorkerHealthState>();
         services.AddHealthChecks()

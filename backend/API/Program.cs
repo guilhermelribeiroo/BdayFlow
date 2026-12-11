@@ -2,7 +2,6 @@
 using BdayFlow.API.ErrorHandling;
 using BdayFlow.API.Health;
 using BdayFlow.API.OpenApi;
-using BdayFlow.API.Time;
 using BdayFlow.Application;
 using BdayFlow.Infrastructure;
 using BdayFlow.Infrastructure.Observability;
@@ -11,9 +10,6 @@ using OpenTelemetry.Trace;
 using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
-
-// Fuso de Brasília para idade e aniversário (o domínio usa TimeProvider.GetLocalNow()).
-builder.Services.AddSingleton<TimeProvider, RelogioBrasil>();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

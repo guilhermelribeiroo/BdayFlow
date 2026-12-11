@@ -6,6 +6,7 @@ using BdayFlow.Infrastructure.Messaging;
 using BdayFlow.Infrastructure.Messaging.Outbox;
 using BdayFlow.Infrastructure.Persistence;
 using BdayFlow.Infrastructure.Persistence.Repositories;
+using BdayFlow.Infrastructure.Tempo;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,11 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException(
                 "A connection string 'ConnectionStrings:Default' não foi configurada.");
+
+        // Fuso único (FusoHorario:Id) para API e Worker: idade, "hoje" e agendamento
+        // usam a mesma data local, independente do fuso do servidor/container.
+        services.AddSingleton<TimeProvider>(
+            new RelogioFusoConfiguravel(FusoHorarioConfiguracao.Ler(configuration)));
 
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(connectionString));

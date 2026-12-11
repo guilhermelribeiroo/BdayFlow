@@ -34,8 +34,7 @@ internal sealed class AgendadorAniversariantes(
 
     private async Task SolicitarExecucaoAsync(string origem, CancellationToken cancellationToken)
     {
-        var agora = TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), configuracao.FusoHorario);
-        var dataReferencia = DateOnly.FromDateTime(agora.DateTime);
+        var dataReferencia = DateOnly.FromDateTime(relogio.GetLocalNow().DateTime);
 
         try
         {
@@ -58,14 +57,14 @@ internal sealed class AgendadorAniversariantes(
 
     internal TimeSpan CalcularAtraso(DateTimeOffset utcAgora)
     {
-        var agora = TimeZoneInfo.ConvertTime(utcAgora, configuracao.FusoHorario);
+        var agora = TimeZoneInfo.ConvertTime(utcAgora, relogio.LocalTimeZone);
         var proxima = agora.Date.Add(configuracao.Horario.ToTimeSpan());
         if (proxima <= agora.DateTime)
             proxima = proxima.AddDays(1);
 
         var proximaComDeslocamento = new DateTimeOffset(
             proxima,
-            configuracao.FusoHorario.GetUtcOffset(proxima));
+            relogio.LocalTimeZone.GetUtcOffset(proxima));
         return proximaComDeslocamento - utcAgora;
     }
 }

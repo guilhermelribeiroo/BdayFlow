@@ -206,7 +206,7 @@ public sealed class WorkerConsumerTests
             ["RabbitMq:User"] = "worker-tests",
             ["RabbitMq:Password"] = "worker-tests",
             ["Agendador:Horario"] = "23:59",
-            ["Agendador:FusoHorario"] = "America/Sao_Paulo",
+            ["FusoHorario:Id"] = "America/Sao_Paulo",
             ["Agendador:ExecutarNaInicializacao"] = "false",
             ["Notificacoes:MaxTentativas"] = "3",
             ["Outbox:IntervaloMs"] = "50"

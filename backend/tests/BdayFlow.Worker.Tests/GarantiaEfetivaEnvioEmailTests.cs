@@ -87,7 +87,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         var dataReferencia = new DateOnly(2026, 12, 10);
         var usuario = await CriarUsuarioAsync(dataReferencia);
 
-        var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), TimeZoneInfo.Utc, false, 3);
+        var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), false, 3);
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Mailpit:BaseUrl"] = "http://127.0.0.1:59999" })
             .Build();
@@ -141,7 +141,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         }
 
         var enviador = new ContadorEnvio();
-        var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), TimeZoneInfo.Utc, false, 3);
+        var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), false, 3);
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Mailpit:BaseUrl"] = environment.MailpitBaseUrl })
             .Build();
@@ -174,7 +174,6 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
     {
         var configWorker = new ConfiguracaoWorker(
             new TimeOnly(8, 0),
-            TimeZoneInfo.Utc,
             false,
             3);
 
