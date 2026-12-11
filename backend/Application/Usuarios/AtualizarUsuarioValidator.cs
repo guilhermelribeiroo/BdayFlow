@@ -26,7 +26,7 @@ public sealed class AtualizarUsuarioValidator : AbstractValidator<AtualizarUsuar
             .NotEmpty().WithMessage("O e-mail é obrigatório.")
             .MaximumLength(Usuario.TamanhoMaximoEmail)
             .WithMessage($"O e-mail deve ter no máximo {Usuario.TamanhoMaximoEmail} caracteres.")
-            .Must(Usuario.EmailEhValido).WithMessage("Informe um e-mail válido.");
+            .Must(Usuario.EmailEhValido).WithMessage(Usuario.MensagemEmailInvalido);
 
         RuleFor(x => x.Genero)
             .NotNull().WithMessage("O gênero é obrigatório.")
@@ -37,7 +37,7 @@ public sealed class AtualizarUsuarioValidator : AbstractValidator<AtualizarUsuar
             .Must(data => data!.Value <= Hoje())
             .WithMessage("A data de nascimento não pode ser futura.")
             .Must(data => Usuario.CalcularIdade(data!.Value, Hoje()) >= Usuario.IdadeMinima)
-            .WithMessage($"O usuário deve ter pelo menos {Usuario.IdadeMinima} anos.");
+            .WithMessage(Usuario.MensagemIdadeMinima);
     }
 
     private DateOnly Hoje() => DateOnly.FromDateTime(_relogio.GetLocalNow().DateTime);

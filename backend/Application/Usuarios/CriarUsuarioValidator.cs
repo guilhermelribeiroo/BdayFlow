@@ -29,7 +29,7 @@ public sealed class CriarUsuarioValidator : AbstractValidator<CriarUsuarioReques
             .NotEmpty().WithMessage("O e-mail é obrigatório.")
             .MaximumLength(Usuario.TamanhoMaximoEmail)
             .WithMessage($"O e-mail deve ter no máximo {Usuario.TamanhoMaximoEmail} caracteres.")
-            .Must(Usuario.EmailEhValido).WithMessage("Informe um e-mail válido.");
+            .Must(Usuario.EmailEhValido).WithMessage(Usuario.MensagemEmailInvalido);
 
         RuleFor(x => x.Genero)
             .NotNull().WithMessage("O gênero é obrigatório.")
@@ -40,7 +40,7 @@ public sealed class CriarUsuarioValidator : AbstractValidator<CriarUsuarioReques
             .Must(data => data!.Value <= Hoje())
             .WithMessage("A data de nascimento não pode ser futura.")
             .Must(data => Usuario.CalcularIdade(data!.Value, Hoje()) >= Usuario.IdadeMinima)
-            .WithMessage($"O usuário deve ter pelo menos {Usuario.IdadeMinima} anos.");
+            .WithMessage(Usuario.MensagemIdadeMinima);
 
         RuleFor(x => x.Enderecos)
             .NotEmpty().WithMessage("Informe ao menos um endereço.")

@@ -11,6 +11,21 @@ public class Usuario : BaseEntity
     public const int TamanhoMaximoNome = 100;
     public const int TamanhoMaximoEmail = 254;
 
+    public const string MensagemAoMenosUmEndereco = "O usuário deve ter ao menos um endereço.";
+    public const string MensagemExatamenteUmPrincipal = "Informe exatamente um endereço principal.";
+    public const string MensagemDeixarDeSerPrincipal =
+        "Para deixar de ser o principal, marque outro endereço como principal.";
+    public const string MensagemRemoverUnicoEndereco =
+        "Não é permitido remover o único endereço do usuário.";
+    public const string MensagemRemoverPrincipal =
+        "Marque outro endereço como principal antes de remover o endereço principal.";
+    public const string MensagemGeneroInvalido = "O gênero informado é inválido.";
+    public const string MensagemDataNascimentoFutura = "A data de nascimento não pode ser futura.";
+    public const string MensagemEmailInvalido = "Informe um e-mail válido.";
+
+    public static string MensagemIdadeMinima =>
+        $"O usuário deve ter pelo menos {IdadeMinima} anos.";
+
     private readonly List<Endereco> _enderecos = new();
 
     public string Nome { get; private set; } = null!;
@@ -49,12 +64,12 @@ public class Usuario : BaseEntity
         var lista = enderecos.ToList();
 
         if (lista.Count == 0)
-            throw new DomainException("O usuário deve ter ao menos um endereço.");
+            throw new DomainException(MensagemAoMenosUmEndereco);
 
         if (lista.Count == 1)
             lista[0] = lista[0] with { Principal = true };
         else if (lista.Count(e => e.Principal) != 1)
-            throw new DomainException("Informe exatamente um endereço principal.");
+            throw new DomainException(MensagemExatamenteUmPrincipal);
 
         var agora = relogio.GetUtcNow().UtcDateTime;
         var usuario = new Usuario
@@ -113,8 +128,7 @@ public class Usuario : BaseEntity
         var endereco = ObterEndereco(enderecoId);
 
         if (!dados.Principal && endereco.Principal)
-            throw new DomainException(
-                "Para deixar de ser o principal, marque outro endereço como principal.");
+            throw new DomainException(MensagemDeixarDeSerPrincipal);
 
         endereco.Aplicar(dados);
 
@@ -135,11 +149,10 @@ public class Usuario : BaseEntity
         var endereco = ObterEndereco(enderecoId);
 
         if (_enderecos.Count == 1)
-            throw new DomainException("Não é permitido remover o único endereço do usuário.");
+            throw new DomainException(MensagemRemoverUnicoEndereco);
 
         if (endereco.Principal)
-            throw new DomainException(
-                "Marque outro endereço como principal antes de remover o endereço principal.");
+            throw new DomainException(MensagemRemoverPrincipal);
 
         _enderecos.Remove(endereco);
     }
@@ -171,15 +184,15 @@ public class Usuario : BaseEntity
         var emailValido = NormalizarEmail(email);
 
         if (!Enum.IsDefined(genero))
-            throw new DomainException("O gênero informado é inválido.");
+            throw new DomainException(MensagemGeneroInvalido);
 
         var hoje = DateOnly.FromDateTime(relogio.GetLocalNow().DateTime);
 
         if (dataNascimento > hoje)
-            throw new DomainException("A data de nascimento não pode ser futura.");
+            throw new DomainException(MensagemDataNascimentoFutura);
 
         if (CalcularIdade(dataNascimento, hoje) < IdadeMinima)
-            throw new DomainException($"O usuário deve ter pelo menos {IdadeMinima} anos.");
+            throw new DomainException(MensagemIdadeMinima);
 
         Nome = nomeValido;
         Sobrenome = sobrenomeValido;
@@ -207,14 +220,14 @@ public class Usuario : BaseEntity
         var texto = Guard.Obrigatorio(email, "O e-mail", TamanhoMaximoEmail);
 
         if (!EmailEhValido(texto))
-            throw new DomainException("Informe um e-mail válido.");
+            throw new DomainException(MensagemEmailInvalido);
 
         return texto.ToLowerInvariant();
     }
 
     private Endereco ObterEndereco(long enderecoId) =>
         _enderecos.FirstOrDefault(e => e.Id == enderecoId)
-        ?? throw new NaoEncontradoException("Endereço não encontrado.");
+        ?? throw NaoEncontradoException.Endereco();
 
     private void DesmarcarPrincipais()
     {

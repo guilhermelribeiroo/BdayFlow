@@ -1,3 +1,4 @@
+using BdayFlow.Application.Common;
 using BdayFlow.Domain.Enums;
 using FluentValidation;
 
@@ -14,9 +15,9 @@ public sealed class ListarNotificacoesQueryValidator : AbstractValidator<ListarN
     public ListarNotificacoesQueryValidator()
     {
         RuleFor(x => x.Pagina)
-            .InclusiveBetween(1, 1_000_000).WithMessage("A página deve estar entre 1 e 1.000.000.");
+            .InclusiveBetween(1, 1_000_000).WithMessage(MensagensDeValidacao.PaginaForaDoIntervalo);
         RuleFor(x => x.TamanhoPagina)
-            .InclusiveBetween(1, 100).WithMessage("O tamanho da página deve estar entre 1 e 100.");
+            .InclusiveBetween(1, 100).WithMessage(MensagensDeValidacao.TamanhoPaginaForaDoIntervalo);
         RuleFor(x => x.Status)
             .Must(status => status is null || Enum.IsDefined(status.Value))
             .WithMessage("O status informado é inválido.");

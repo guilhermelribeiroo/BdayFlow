@@ -5,8 +5,15 @@ namespace BdayFlow.Domain.Exceptions;
 /// </summary>
 public class NaoEncontradoException : DomainException
 {
+    public const string MensagemUsuarioNaoEncontrado = "Usuário não encontrado.";
+    public const string MensagemEnderecoNaoEncontrado = "Endereço não encontrado.";
+
     public NaoEncontradoException(string message)
         : base(message)
     {
     }
+
+    public static NaoEncontradoException Usuario() => new(MensagemUsuarioNaoEncontrado);
+
+    public static NaoEncontradoException Endereco() => new(MensagemEnderecoNaoEncontrado);
 }

@@ -12,6 +12,9 @@ public class Endereco : BaseEntity
     public const int TamanhoMaximoBairro = 100;
     public const int TamanhoMaximoCidade = 100;
 
+    public const string MensagemCepInvalido =
+        "O CEP deve conter exatamente 8 dígitos, sem máscara.";
+
     public long UsuarioId { get; private set; }
 
     public string Cep { get; private set; } = null!;
@@ -45,7 +48,7 @@ public class Endereco : BaseEntity
 
         var cep = dados.Cep?.Trim() ?? string.Empty;
         if (cep.Length != TamanhoCep || !Guard.SomenteDigitos(cep))
-            throw new DomainException("O CEP deve conter exatamente 8 dígitos, sem máscara.");
+            throw new DomainException(MensagemCepInvalido);
 
         var logradouro = Guard.Obrigatorio(dados.Logradouro, "O logradouro", TamanhoMaximoLogradouro);
 

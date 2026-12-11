@@ -76,7 +76,7 @@ public sealed class UsuarioService
         CancellationToken cancellationToken = default)
     {
         var usuario = await _usuarios.ObterPorIdAsync(id, cancellationToken)
-            ?? throw new NaoEncontradoException("Usuário não encontrado.");
+            ?? throw NaoEncontradoException.Usuario();
 
         return usuario.ParaResponse();
     }
@@ -89,7 +89,7 @@ public sealed class UsuarioService
         await _validadorAtualizacao.ValidateAndThrowAsync(request, cancellationToken);
 
         var usuario = await _usuarios.ObterParaAtualizacaoAsync(id, cancellationToken)
-            ?? throw new NaoEncontradoException("Usuário não encontrado.");
+            ?? throw NaoEncontradoException.Usuario();
 
         var emailNormalizado = request.Email!.Trim().ToLowerInvariant();
         if (await _usuarios.EmailJaCadastradoPorOutroUsuarioAsync(
@@ -113,7 +113,7 @@ public sealed class UsuarioService
     public async Task RemoverAsync(long id, CancellationToken cancellationToken = default)
     {
         var usuario = await _usuarios.ObterParaAtualizacaoAsync(id, cancellationToken)
-            ?? throw new NaoEncontradoException("Usuário não encontrado.");
+            ?? throw NaoEncontradoException.Usuario();
 
         await _usuarios.RemoverAsync(usuario, cancellationToken);
         await _unidadeDeTrabalho.SalvarAsync(cancellationToken);
@@ -127,7 +127,7 @@ public sealed class UsuarioService
         await _validadorEndereco.ValidateAndThrowAsync(request, cancellationToken);
 
         var usuario = await _usuarios.ObterParaAtualizacaoAsync(usuarioId, cancellationToken)
-            ?? throw new NaoEncontradoException("Usuário não encontrado.");
+            ?? throw NaoEncontradoException.Usuario();
 
         var endereco = usuario.AdicionarEndereco(request.ParaDados());
         await _unidadeDeTrabalho.SalvarAsync(cancellationToken);
@@ -143,7 +143,7 @@ public sealed class UsuarioService
         await _validadorEndereco.ValidateAndThrowAsync(request, cancellationToken);
 
         var usuario = await _usuarios.ObterParaAtualizacaoAsync(usuarioId, cancellationToken)
-            ?? throw new NaoEncontradoException("Usuário não encontrado.");
+            ?? throw NaoEncontradoException.Usuario();
 
         usuario.AtualizarEndereco(enderecoId, request.ParaDados());
         await _unidadeDeTrabalho.SalvarAsync(cancellationToken);
@@ -158,7 +158,7 @@ public sealed class UsuarioService
         CancellationToken cancellationToken = default)
     {
         var usuario = await _usuarios.ObterParaAtualizacaoAsync(usuarioId, cancellationToken)
-            ?? throw new NaoEncontradoException("Usuário não encontrado.");
+            ?? throw NaoEncontradoException.Usuario();
 
         usuario.RemoverEndereco(enderecoId);
         await _unidadeDeTrabalho.SalvarAsync(cancellationToken);

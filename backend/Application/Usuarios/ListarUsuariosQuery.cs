@@ -1,3 +1,4 @@
+using BdayFlow.Application.Common;
 using BdayFlow.Domain.Enums;
 using FluentValidation;
 
@@ -18,9 +19,9 @@ public sealed class ListarUsuariosQueryValidator : AbstractValidator<ListarUsuar
         RuleLevelCascadeMode = CascadeMode.Stop;
 
         RuleFor(x => x.Pagina)
-            .InclusiveBetween(1, 1_000_000).WithMessage("A página deve estar entre 1 e 1.000.000.");
+            .InclusiveBetween(1, 1_000_000).WithMessage(MensagensDeValidacao.PaginaForaDoIntervalo);
         RuleFor(x => x.TamanhoPagina)
-            .InclusiveBetween(1, 100).WithMessage("O tamanho da página deve estar entre 1 e 100.");
+            .InclusiveBetween(1, 100).WithMessage(MensagensDeValidacao.TamanhoPaginaForaDoIntervalo);
         RuleFor(x => x.MesAniversario)
             .Must(mes => mes is null or >= 1 and <= 12)
             .WithMessage("O mês de aniversário deve estar entre 1 e 12.");

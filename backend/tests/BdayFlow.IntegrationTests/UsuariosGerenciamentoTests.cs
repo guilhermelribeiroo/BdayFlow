@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using BdayFlow.Application.Rotinas;
+using BdayFlow.Domain.Entities;
+using BdayFlow.Domain.Exceptions;
 using BdayFlow.Infrastructure.Persistence;
 using BdayFlow.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
@@ -186,6 +188,51 @@ public class UsuariosGerenciamentoTests
         var responses = postUsuarios.GetProperty("responses");
         foreach (var status in new[] { "201", "400", "409", "422", "500" })
             Assert.True(responses.TryGetProperty(status, out _), $"Status {status} ausente no OpenAPI.");
+    }
+
+    [Fact]
+    public async Task OpenApi_exemplos_de_erro_variam_por_endpoint()
+    {
+        var doc = await (await _cliente.GetAsync("/openapi/v1.json")).LerJsonAsync();
+        var paths = doc.GetProperty("paths");
+
+        var erro400Listagem = paths
+            .GetProperty("/api/v1/usuarios")
+            .GetProperty("get")
+            .GetProperty("responses")
+            .GetProperty("400")
+            .GetProperty("content")
+            .GetProperty("application/json")
+            .GetProperty("example")
+            .GetProperty("errors");
+        Assert.True(
+            erro400Listagem.TryGetProperty("pagina", out _),
+            "O 400 da listagem deve exemplificar validação de query (pagina), não de corpo.");
+
+        var respostasEndereco = paths
+            .GetProperty("/api/v1/usuarios/{id}/enderecos/{enderecoId}")
+            .GetProperty("delete")
+            .GetProperty("responses");
+
+        Assert.Equal(
+            Usuario.MensagemRemoverUnicoEndereco,
+            respostasEndereco
+                .GetProperty("422")
+                .GetProperty("content")
+                .GetProperty("application/json")
+                .GetProperty("example")
+                .GetProperty("detail")
+                .GetString());
+
+        Assert.Equal(
+            NaoEncontradoException.MensagemEnderecoNaoEncontrado,
+            respostasEndereco
+                .GetProperty("404")
+                .GetProperty("content")
+                .GetProperty("application/json")
+                .GetProperty("example")
+                .GetProperty("detail")
+                .GetString());
     }
 
     [Fact]

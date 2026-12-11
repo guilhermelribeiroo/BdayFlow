@@ -8,6 +8,9 @@ namespace BdayFlow.API.ErrorHandling;
 /// </summary>
 internal static class ErrosDeModelo
 {
+    public const string CorpoObrigatorio = "O corpo da requisição é obrigatório.";
+    public const string ValorInvalido = "Valor inválido ou em formato incorreto.";
+
     public static IActionResult CriarResposta(ActionContext contexto)
     {
         var erros = contexto.ModelState
@@ -43,12 +46,12 @@ internal static class ErrosDeModelo
     private static string Traduzir(string mensagem)
     {
         if (mensagem.Contains("non-empty request body", StringComparison.OrdinalIgnoreCase))
-            return "O corpo da requisição é obrigatório.";
+            return CorpoObrigatorio;
 
         if (mensagem.Contains("could not be converted", StringComparison.OrdinalIgnoreCase)
             || mensagem.Contains("is invalid", StringComparison.OrdinalIgnoreCase)
             || mensagem.Contains("JSON", StringComparison.Ordinal))
-            return "Valor inválido ou em formato incorreto.";
+            return ValorInvalido;
 
         return mensagem;
     }

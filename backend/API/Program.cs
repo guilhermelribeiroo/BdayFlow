@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+﻿using BdayFlow.API;
 using BdayFlow.API.ErrorHandling;
 using BdayFlow.API.Health;
 using BdayFlow.API.OpenApi;
@@ -24,22 +24,14 @@ builder.Services
         // Obrigatoriedade é validada pelo FluentValidation, com mensagens em português.
         opcoes.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
     })
-    .AddJsonOptions(opcoes =>
-    {
-        // Enums como texto (ex.: "Feminino"); números são rejeitados.
-        opcoes.JsonSerializerOptions.Converters.Add(
-            new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
-    })
+    .AddJsonOptions(opcoes => OpcoesJson.Configurar(opcoes.JsonSerializerOptions))
     .ConfigureApiBehaviorOptions(opcoes =>
     {
         opcoes.InvalidModelStateResponseFactory = ErrosDeModelo.CriarResposta;
     });
 
 builder.Services.ConfigureHttpJsonOptions(opcoes =>
-{
-    opcoes.SerializerOptions.Converters.Add(
-        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
-});
+    OpcoesJson.Configurar(opcoes.SerializerOptions));
 
 builder.Services.AddProblemDetails(opcoes =>
 {

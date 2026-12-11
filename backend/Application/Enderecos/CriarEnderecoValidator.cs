@@ -13,7 +13,7 @@ public sealed class CriarEnderecoValidator : AbstractValidator<CriarEnderecoRequ
 
         RuleFor(x => x.Cep)
             .NotEmpty().WithMessage("O CEP é obrigatório.")
-            .Matches("^[0-9]{8}$").WithMessage("O CEP deve conter exatamente 8 dígitos, sem máscara.");
+            .Matches("^[0-9]{8}$").WithMessage(Endereco.MensagemCepInvalido);
 
         RuleFor(x => x.Logradouro)
             .NotEmpty().WithMessage("O logradouro é obrigatório.")

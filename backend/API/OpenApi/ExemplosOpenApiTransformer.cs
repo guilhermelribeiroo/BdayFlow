@@ -1,4 +1,16 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using BdayFlow.API.Controllers;
+using BdayFlow.API.ErrorHandling;
+using BdayFlow.Application.Common;
+using BdayFlow.Application.Enderecos;
+using BdayFlow.Application.Notificacoes;
+using BdayFlow.Application.Usuarios;
+using BdayFlow.Domain.Entities;
+using BdayFlow.Domain.Enums;
+using BdayFlow.Domain.Exceptions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -7,24 +19,39 @@ namespace BdayFlow.API.OpenApi;
 /// <summary>
 /// Preenche exemplos de requisição e resposta no documento OpenAPI/Swagger
 /// para todos os endpoints e códigos de retorno da API.
+/// Os exemplos são instâncias dos DTOs reais, serializadas com as mesmas
+/// opções JSON da API — renomear um campo de DTO quebra a compilação aqui
+/// em vez de deixar o exemplo desatualizado em silêncio. Os erros são gerados
+/// por <see cref="ProblemasHttp"/>, a mesma factory das respostas reais, e as
+/// mensagens de regra de negócio vêm das constantes do domínio.
 /// </summary>
 internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
 {
+    private static readonly JsonSerializerOptions JsonOptions = OpcoesJson.Criar();
+    private static readonly DateOnly DataExemplo = new(2026, 12, 10);
+
     public Task TransformAsync(
         OpenApiOperation operation,
         OpenApiOperationTransformerContext context,
         CancellationToken cancellationToken)
     {
-        var method = context.Description.HttpMethod?.ToUpperInvariant() ?? "";
-        var path = context.Description.RelativePath?.TrimEnd('/') ?? "";
+        // Identifica a operação por controller/ação (estável) em vez de combinar
+        // método + template de rota, que quebraria o exemplo em silêncio ao renomear.
+        if (context.Description.ActionDescriptor is not ControllerActionDescriptor acao)
+            return Task.CompletedTask;
 
-        DefinirExemploRequisicao(operation, method, path);
-        DefinirExemplosResposta(operation, method, path);
+        var caminho = context.Description.RelativePath?.TrimEnd('/') ?? "";
+
+        DefinirExemploRequisicao(operation, acao.ControllerName, acao.ActionName);
+        DefinirExemplosResposta(operation, acao.ControllerName, acao.ActionName, caminho);
 
         return Task.CompletedTask;
     }
 
-    private static void DefinirExemploRequisicao(OpenApiOperation operation, string method, string path)
+    private static void DefinirExemploRequisicao(
+        OpenApiOperation operation,
+        string controlador,
+        string acao)
     {
         if (operation.RequestBody?.Content is null ||
             !operation.RequestBody.Content.TryGetValue("application/json", out var mediaType))
@@ -32,106 +59,122 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             return;
         }
 
-        JsonNode? exemplo = (method, path) switch
+        object? exemplo = (controlador, acao) switch
         {
-            ("POST", "api/v1/usuarios") => ExemploCriarUsuario(),
-            ("PUT", "api/v1/usuarios/{id}") => ExemploAtualizarUsuario(),
-            ("POST", "api/v1/usuarios/{id}/enderecos") => ExemploEndereco(principal: true),
-            ("PUT", "api/v1/usuarios/{id}/enderecos/{enderecoId}") => ExemploEndereco(principal: true),
-            ("POST", "api/v1/rotinas/aniversariantes/execucoes") => new JsonObject
-            {
-                ["data"] = "2026-12-10"
-            },
+            ("Usuarios", "Criar") => ExemploCriarUsuario(),
+            ("Usuarios", "Atualizar") => ExemploAtualizarUsuario(),
+            ("Usuarios", "AdicionarEndereco") => ExemploEndereco(principal: true),
+            ("Usuarios", "AtualizarEndereco") => ExemploEndereco(principal: true),
+            ("Rotinas", "Executar") => new ExecutarRotinaRequest(DataExemplo),
             _ => null
         };
 
         if (exemplo is not null)
-            mediaType.Example = exemplo;
+            mediaType.Example = Serializar(exemplo);
     }
 
-    private static void DefinirExemplosResposta(OpenApiOperation operation, string method, string path)
+    private static void DefinirExemplosResposta(
+        OpenApiOperation operation,
+        string controlador,
+        string acao,
+        string caminho)
     {
         if (operation.Responses is null)
             return;
 
-        JsonNode? sucesso = (method, path) switch
+        object? sucesso = (controlador, acao) switch
         {
-            ("GET", "api/v1/usuarios") => ExemploPaginaUsuarios(),
-            ("POST", "api/v1/usuarios") => ExemploUsuarioResponse(),
-            ("GET", "api/v1/usuarios/{id}") => ExemploUsuarioResponse(),
-            ("PUT", "api/v1/usuarios/{id}") => ExemploUsuarioResponse(),
-            ("POST", "api/v1/usuarios/{id}/enderecos") => ExemploEnderecoResponse(principal: true),
-            ("PUT", "api/v1/usuarios/{id}/enderecos/{enderecoId}") => ExemploEnderecoResponse(principal: true),
-            ("POST", "api/v1/rotinas/aniversariantes/execucoes") => new JsonObject
-            {
-                ["dataReferencia"] = "2026-12-10"
-            },
-            ("GET", "api/v1/notificacoes") => ExemploPaginaNotificacoes(),
+            ("Usuarios", "Listar") => ExemploPaginaUsuarios(),
+            ("Usuarios", "Criar") => ExemploUsuarioResponse(),
+            ("Usuarios", "ObterPorId") => ExemploUsuarioResponse(),
+            ("Usuarios", "Atualizar") => ExemploUsuarioResponse(),
+            ("Usuarios", "AdicionarEndereco") => ExemploEnderecoResponse(principal: true),
+            ("Usuarios", "AtualizarEndereco") => ExemploEnderecoResponse(principal: true),
+            ("Rotinas", "Executar") => new { dataReferencia = DataExemplo },
+            ("Notificacoes", "Listar") => ExemploPaginaNotificacoes(),
             _ => null
         };
 
         if (sucesso is not null)
         {
+            var exemploSucesso = Serializar(sucesso);
             foreach (var statusSucesso in new[] { "200", "201", "202" })
-                AplicarExemplo(operation, statusSucesso, sucesso);
+                AplicarExemplo(operation, statusSucesso, exemploSucesso);
         }
 
-        var instancia = "/" + path;
+        var instancia = "/" + caminho;
 
-        AplicarExemplo(operation, "400", new JsonObject
-        {
-            ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-            ["title"] = "Dados de entrada inválidos",
-            ["status"] = 400,
-            ["detail"] = "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
-            ["instance"] = instancia,
-            ["traceId"] = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
-            ["errors"] = new JsonObject
+        var (campo, mensagem) = ErroDeValidacaoExemplo(controlador, acao);
+        AplicarExemplo(operation, "400", ExemploValidacao(
+            instancia,
+            StatusCodes.Status400BadRequest,
+            titulo: null,
+            detalhe: null,
+            erros: new Dictionary<string, string[]> { [campo] = [mensagem] }));
+
+        AplicarExemplo(operation, "404", ExemploProblema(
+            instancia,
+            StatusCodes.Status404NotFound,
+            "Recurso não encontrado",
+            MensagemNaoEncontrado(controlador, acao)));
+
+        var mensagemConflito = ConflitoException.EmailJaCadastrado().Message;
+        AplicarExemplo(operation, "409", ExemploValidacao(
+            instancia,
+            StatusCodes.Status409Conflict,
+            "Conflito",
+            mensagemConflito,
+            erros: new Dictionary<string, string[]>
             {
-                ["enderecos[0].cep"] = new JsonArray("O CEP deve conter exatamente 8 dígitos, sem máscara.")
-            }
-        });
+                ["email"] = [mensagemConflito]
+            }));
 
-        AplicarExemplo(operation, "404", new JsonObject
-        {
-            ["title"] = "Recurso não encontrado",
-            ["status"] = 404,
-            ["detail"] = "Usuário não encontrado.",
-            ["instance"] = instancia,
-            ["traceId"] = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-        });
+        AplicarExemplo(operation, "422", ExemploProblema(
+            instancia,
+            StatusCodes.Status422UnprocessableEntity,
+            "Regra de negócio violada",
+            MensagemRegraDeNegocio(controlador, acao)));
 
-        AplicarExemplo(operation, "409", new JsonObject
-        {
-            ["title"] = "Conflito",
-            ["status"] = 409,
-            ["detail"] = "Já existe um usuário cadastrado com este e-mail.",
-            ["instance"] = instancia,
-            ["traceId"] = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
-            ["errors"] = new JsonObject
-            {
-                ["email"] = new JsonArray("Já existe um usuário cadastrado com este e-mail.")
-            }
-        });
-
-        AplicarExemplo(operation, "422", new JsonObject
-        {
-            ["title"] = "Regra de negócio violada",
-            ["status"] = 422,
-            ["detail"] = "Não é permitido remover o único endereço do usuário.",
-            ["instance"] = instancia,
-            ["traceId"] = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-        });
-
-        AplicarExemplo(operation, "500", new JsonObject
-        {
-            ["title"] = "Erro interno",
-            ["status"] = 500,
-            ["detail"] = "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
-            ["instance"] = instancia,
-            ["traceId"] = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-        });
+        AplicarExemplo(operation, "500", ExemploProblema(
+            instancia,
+            StatusCodes.Status500InternalServerError,
+            "Erro interno",
+            "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte."));
     }
+
+    /// <summary>Primeiro campo/mensagem que cada operação realmente pode devolver em 400.</summary>
+    private static (string Campo, string Mensagem) ErroDeValidacaoExemplo(
+        string controlador,
+        string acao) =>
+        (controlador, acao) switch
+        {
+            ("Usuarios", "Listar") => ("pagina", MensagensDeValidacao.PaginaForaDoIntervalo),
+            ("Notificacoes", "Listar") => ("pagina", MensagensDeValidacao.PaginaForaDoIntervalo),
+            ("Usuarios", "Criar") => ("enderecos[0].cep", Endereco.MensagemCepInvalido),
+            ("Usuarios", "Atualizar") => ("email", Usuario.MensagemEmailInvalido),
+            ("Usuarios", "AdicionarEndereco") => ("cep", Endereco.MensagemCepInvalido),
+            ("Usuarios", "AtualizarEndereco") => ("cep", Endereco.MensagemCepInvalido),
+            ("Rotinas", "Executar") => ("data", ErrosDeModelo.ValorInvalido),
+            _ => ("corpo", ErrosDeModelo.CorpoObrigatorio)
+        };
+
+    private static string MensagemNaoEncontrado(string controlador, string acao) =>
+        (controlador, acao) switch
+        {
+            ("Usuarios", "AdicionarEndereco" or "AtualizarEndereco" or "RemoverEndereco")
+                => NaoEncontradoException.MensagemEnderecoNaoEncontrado,
+            _ => NaoEncontradoException.MensagemUsuarioNaoEncontrado
+        };
+
+    private static string MensagemRegraDeNegocio(string controlador, string acao) =>
+        (controlador, acao) switch
+        {
+            ("Usuarios", "Criar") => Usuario.MensagemAoMenosUmEndereco,
+            ("Usuarios", "Atualizar") => Usuario.MensagemIdadeMinima,
+            ("Usuarios", "AdicionarEndereco") => Endereco.MensagemCepInvalido,
+            ("Usuarios", "AtualizarEndereco") => Usuario.MensagemDeixarDeSerPrincipal,
+            _ => Usuario.MensagemRemoverUnicoEndereco
+        };
 
     private static void AplicarExemplo(OpenApiOperation operation, string statusCode, JsonNode exemplo)
     {
@@ -145,97 +188,125 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             content.Example = exemplo.DeepClone();
     }
 
-    private static JsonObject ExemploCriarUsuario() => new()
-    {
-        ["nome"] = "Ana",
-        ["sobrenome"] = "Silva",
-        ["email"] = "ana.silva@exemplo.com",
-        ["genero"] = "Feminino",
-        ["dataNascimento"] = "1990-05-20",
-        ["enderecos"] = new JsonArray(ExemploEndereco(principal: true))
-    };
+    private static JsonNode Serializar(object exemplo) =>
+        JsonSerializer.SerializeToNode(exemplo, exemplo.GetType(), JsonOptions)!;
 
-    private static JsonObject ExemploAtualizarUsuario() => new()
+    private static DefaultHttpContext CriarHttpContext(string instancia)
     {
-        ["nome"] = "Ana",
-        ["sobrenome"] = "Silva",
-        ["email"] = "ana.silva@exemplo.com",
-        ["genero"] = "PrefiroNaoInformar",
-        ["dataNascimento"] = "1990-05-20"
-    };
+        var contexto = new DefaultHttpContext();
+        contexto.Request.Path = instancia;
+        contexto.TraceIdentifier = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00";
+        return contexto;
+    }
 
-    private static JsonObject ExemploEndereco(bool principal) => new()
-    {
-        ["cep"] = "89010000",
-        ["logradouro"] = "Rua XV de Novembro",
-        ["numero"] = "100",
-        ["complemento"] = "Sala 2",
-        ["bairro"] = "Centro",
-        ["cidade"] = "Blumenau",
-        ["uf"] = "SC",
-        ["principal"] = principal
-    };
+    private static JsonNode ExemploProblema(string instancia, int status, string titulo, string detalhe) =>
+        ComInstanciaLegivel(
+            Serializar(ProblemasHttp.Criar(CriarHttpContext(instancia), status, titulo, detalhe)),
+            instancia);
 
-    private static JsonObject ExemploEnderecoResponse(bool principal) => new()
-    {
-        ["id"] = 10,
-        ["usuarioId"] = 1,
-        ["cep"] = "89010000",
-        ["logradouro"] = "Rua XV de Novembro",
-        ["numero"] = "100",
-        ["complemento"] = "Sala 2",
-        ["bairro"] = "Centro",
-        ["cidade"] = "Blumenau",
-        ["uf"] = "SC",
-        ["principal"] = principal
-    };
+    private static JsonNode ExemploValidacao(
+        string instancia,
+        int status,
+        string? titulo,
+        string? detalhe,
+        IDictionary<string, string[]> erros) =>
+        ComInstanciaLegivel(
+            Serializar(ProblemasHttp.CriarValidacao(
+                CriarHttpContext(instancia), erros, status, titulo, detalhe)),
+            instancia);
 
-    private static JsonObject ExemploUsuarioResponse() => new()
+    // O PathString escapa as chaves do template ("{id}" -> "%7Bid%7D"); no exemplo,
+    // o placeholder legível é mais útil que a forma escapada.
+    private static JsonNode ComInstanciaLegivel(JsonNode problema, string instancia)
     {
-        ["id"] = 1,
-        ["nome"] = "Ana",
-        ["sobrenome"] = "Silva",
-        ["email"] = "ana.silva@exemplo.com",
-        ["genero"] = "Feminino",
-        ["dataNascimento"] = "1990-05-20",
-        ["dataCadastro"] = "2026-12-10T11:00:00Z",
-        ["dataAtualizacao"] = "2026-12-10T11:00:00Z",
-        ["enderecos"] = new JsonArray(ExemploEnderecoResponse(principal: true))
-    };
+        problema["instance"] = instancia;
+        return problema;
+    }
 
-    private static JsonObject ExemploPaginaUsuarios() => new()
-    {
-        ["items"] = new JsonArray(new JsonObject
-        {
-            ["id"] = 1,
-            ["nome"] = "Ana",
-            ["sobrenome"] = "Silva",
-            ["email"] = "ana.silva@exemplo.com",
-            ["genero"] = "Feminino",
-            ["dataNascimento"] = "1990-05-20"
-        }),
-        ["pagina"] = 1,
-        ["tamanhoPagina"] = 10,
-        ["total"] = 1
-    };
+    private static CriarUsuarioRequest ExemploCriarUsuario() =>
+        new(
+            "Ana",
+            "Silva",
+            "ana.silva@exemplo.com",
+            Genero.Feminino,
+            new DateOnly(1990, 5, 20),
+            [ExemploEndereco(principal: true)]);
 
-    private static JsonObject ExemploPaginaNotificacoes() => new()
-    {
-        ["items"] = new JsonArray(new JsonObject
-        {
-            ["id"] = 1,
-            ["usuarioId"] = 1,
-            ["usuarioNome"] = "Ana Aniversariante",
-            ["email"] = "aniversariante.hoje@exemplo.com",
-            ["ano"] = 2026,
-            ["dataReferencia"] = "2026-12-10",
-            ["status"] = "Enviado",
-            ["tentativas"] = 1,
-            ["dataEnvio"] = "2026-12-10T11:00:05Z",
-            ["erro"] = null
-        }),
-        ["pagina"] = 1,
-        ["tamanhoPagina"] = 10,
-        ["total"] = 1
-    };
+    private static AtualizarUsuarioRequest ExemploAtualizarUsuario() =>
+        new(
+            "Ana",
+            "Silva",
+            "ana.silva@exemplo.com",
+            Genero.PrefiroNaoInformar,
+            new DateOnly(1990, 5, 20));
+
+    private static CriarEnderecoRequest ExemploEndereco(bool principal) =>
+        new(
+            "89010000",
+            "Rua XV de Novembro",
+            "100",
+            "Sala 2",
+            "Centro",
+            "Blumenau",
+            "SC",
+            principal);
+
+    private static EnderecoResponse ExemploEnderecoResponse(bool principal) =>
+        new(
+            10,
+            1,
+            "89010000",
+            "Rua XV de Novembro",
+            "100",
+            "Sala 2",
+            "Centro",
+            "Blumenau",
+            "SC",
+            principal);
+
+    private static UsuarioResponse ExemploUsuarioResponse() =>
+        new(
+            1,
+            "Ana",
+            "Silva",
+            "ana.silva@exemplo.com",
+            Genero.Feminino,
+            new DateOnly(1990, 5, 20),
+            new DateTime(2026, 12, 10, 11, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 10, 11, 0, 0, DateTimeKind.Utc),
+            [ExemploEnderecoResponse(principal: true)]);
+
+    private static PagedResult<UsuarioResumo> ExemploPaginaUsuarios() =>
+        new(
+            [
+                new UsuarioResumo(
+                    1,
+                    "Ana",
+                    "Silva",
+                    "ana.silva@exemplo.com",
+                    Genero.Feminino,
+                    new DateOnly(1990, 5, 20))
+            ],
+            1,
+            10,
+            1);
+
+    private static PagedResult<NotificacaoResponse> ExemploPaginaNotificacoes() =>
+        new(
+            [
+                new NotificacaoResponse(
+                    1,
+                    1,
+                    "Ana Aniversariante",
+                    "aniversariante.hoje@exemplo.com",
+                    2026,
+                    DataExemplo,
+                    StatusNotificacao.Enviado,
+                    1,
+                    new DateTime(2026, 12, 10, 11, 0, 5, DateTimeKind.Utc),
+                    null)
+            ],
+            1,
+            10,
+            1);
 }
