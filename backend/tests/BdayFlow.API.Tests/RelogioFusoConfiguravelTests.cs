@@ -40,6 +40,17 @@ public class RelogioFusoConfiguravelTests
     }
 
     [Fact]
+    public void Chave_atual_em_branco_cai_para_a_legada()
+    {
+        // O compose repassa FusoHorario__Id em branco quando nenhum override foi definido.
+        var fuso = FusoHorarioConfiguracao.Ler(Configuracao(
+            ("FusoHorario:Id", " "),
+            ("Agendador:FusoHorario", "UTC")));
+
+        Assert.Equal("UTC", fuso.Id);
+    }
+
+    [Fact]
     public void Fuso_desconhecido_falha_na_inicializacao()
     {
         var ex = Assert.Throws<InvalidOperationException>(

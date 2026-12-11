@@ -18,11 +18,11 @@ internal sealed class RelayOutboxBackgroundService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var intervaloMs = configuration.GetValue("Outbox:IntervaloMs", 2000);
+        var intervaloMs = ObterInteiro(configuration, "Outbox:IntervaloMs", 2000);
         if (intervaloMs < 50)
             intervaloMs = 50;
 
-        var tamanhoLote = configuration.GetValue("Outbox:TamanhoLote", 50);
+        var tamanhoLote = ObterInteiro(configuration, "Outbox:TamanhoLote", 50);
         if (tamanhoLote < 1)
             tamanhoLote = 50;
 
@@ -51,4 +51,11 @@ internal sealed class RelayOutboxBackgroundService(
             await sinalizador.AguardarAsync(intervalo, stoppingToken);
         }
     }
+
+    // Valor ausente/em branco (ex.: repasse vazio do compose) usa o padrão da aplicação;
+    // valor presente e inválido continua falhando, como no GetValue<T> direto.
+    private static int ObterInteiro(IConfiguration configuration, string chave, int padrao) =>
+        string.IsNullOrWhiteSpace(configuration[chave])
+            ? padrao
+            : configuration.GetValue(chave, padrao);
 }

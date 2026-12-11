@@ -119,7 +119,7 @@ services:
       Smtp__Port: "1025"
       Smtp__Remetente: ${SMTP_REMETENTE:-parabens@bdayflow.local}
       # Fuso único da aplicação (API e Worker);
-      FusoHorario__Id: ${FUSO_HORARIO_ID:-${AGENDADOR_FUSO:-America/Sao_Paulo}}
+      FusoHorario__Id: ${FUSO_HORARIO_ID:-${AGENDADOR_FUSO:-}}
       # Export OTLP para o OpenTelemetry Collector (traces -> Tempo, métricas -> Prometheus).
       OpenTelemetry__OtlpEndpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
     depends_on:
@@ -152,11 +152,13 @@ services:
       dockerfile: Worker/Dockerfile
     environment:
       <<: *app-env
-      Agendador__Horario: ${AGENDADOR_HORARIO:-08:00}
+      Agendador__Horario: ${AGENDADOR_HORARIO:-}
       # true = roda a rotina do dia ao subir (o avaliador vê o e-mail logo no primeiro teste; é idempotente)
-      Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-true}
-      Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-4}
-      Outbox__IntervaloMs: ${OUTBOX_INTERVALO_MS:-2000}
+      # Defaults de comportamento (horário, inicialização, tentativas, intervalo) vivem no código;
+      # aqui só repassam o override do .env — em branco, o código usa o padrão da aplicação.
+      Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-}
+      Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-}
+      Outbox__IntervaloMs: ${OUTBOX_INTERVALO_MS:-}
       # confirmação pós-SMTP (Mailpit) para evitar reenvio quando o processo cai após o aceite SMTP
       Mailpit__BaseUrl: ${MAILPIT_BASE_URL:-http://mailpit:8025}
     depends_on:

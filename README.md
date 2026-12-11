@@ -14,7 +14,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-O arquivo `.env` é opcional; os valores de desenvolvimento já têm padrões no `docker-compose.yml`. Na subida, a API aplica as migrations automaticamente e popula dados de exemplo (incluindo uma usuária aniversariante na data atual). Com `AGENDADOR_EXECUTAR_NA_INICIALIZACAO=true` (padrão), o Worker dispara a rotina do dia ao iniciar, permitindo visualizar o primeiro e-mail no Mailpit logo após subir os containers.
+O arquivo `.env` é opcional e só sobrescreve padrões: os de comportamento da aplicação vivem no código e os de infraestrutura/credenciais de desenvolvimento, no `docker-compose.yml` (o `.env.example` lista os overrides possíveis, todos comentados). Na subida, a API aplica as migrations automaticamente e popula dados de exemplo (incluindo uma usuária aniversariante na data atual). Com `AGENDADOR_EXECUTAR_NA_INICIALIZACAO=true` (padrão), o Worker dispara a rotina do dia ao iniciar, permitindo visualizar o primeiro e-mail no Mailpit logo após subir os containers.
 
 Para acompanhar a execução do Worker:
 
