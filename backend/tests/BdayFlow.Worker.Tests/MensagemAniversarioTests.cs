@@ -53,6 +53,41 @@ public sealed class MensagemAniversarioTests
         Assert.Equal("<aniversario-42-2026@exemplo.com>", messageId);
     }
 
+    [Fact]
+    public void Validacao_dos_templates_embutidos_nao_lanca()
+    {
+        MensagemAniversario.Validar();
+    }
+
+    [Fact]
+    public void Renderizacao_nao_deixa_tokens_literais()
+    {
+        var usuario = CriarUsuario("Ana", new DateOnly(1996, 5, 10));
+        var dataReferencia = new DateOnly(2026, 5, 10);
+
+        Assert.DoesNotContain("{{", MensagemAniversario.Texto(usuario, dataReferencia));
+        Assert.DoesNotContain("{{", MensagemAniversario.Html(usuario, dataReferencia));
+    }
+
+    [Fact]
+    public void ValidarTokens_rejeita_template_sem_token_obrigatorio()
+    {
+        var erro = Assert.Throws<InvalidOperationException>(
+            () => MensagemAniversario.ValidarTokens("Olá {{NOME}}", "Teste.txt"));
+
+        Assert.Contains("{{IDADE}}", erro.Message);
+        Assert.Contains("{{DATA}}", erro.Message);
+    }
+
+    [Fact]
+    public void ValidarTokens_rejeita_token_desconhecido()
+    {
+        var erro = Assert.Throws<InvalidOperationException>(
+            () => MensagemAniversario.ValidarTokens("{{NOME}} {{IDADE}} {{DATA}} {{EXTRA}}", "Teste.txt"));
+
+        Assert.Contains("{{EXTRA}}", erro.Message);
+    }
+
     [Theory]
     [InlineData("RabbitMq:Host")]
     [InlineData("RabbitMq:User")]

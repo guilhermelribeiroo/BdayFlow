@@ -17,6 +17,8 @@ internal static class WorkerDependencyInjection
     {
         services.AddSingleton(ConfiguracaoWorker.Ler(configuration));
         services.AddSingleton(SmtpConfiguracao.Ler(configuration));
+        // Templates de e-mail quebrados (arquivo/token) devem derrubar a subida, não o envio.
+        MensagemAniversario.Validar();
         services.AddSingleton<WorkerHealthState>();
         services.AddHealthChecks()
             .AddCheck<WorkerHealthCheck>("rabbitmq-consumers");
