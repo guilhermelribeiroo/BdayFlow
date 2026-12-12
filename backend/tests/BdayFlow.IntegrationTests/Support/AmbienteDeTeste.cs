@@ -16,7 +16,7 @@ namespace BdayFlow.IntegrationTests.Support;
 public sealed class AmbienteDeTeste : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _banco = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+        .WithImage("postgres:16.16-alpine")
         .Build();
 
     private WebApplicationFactory<Program>? _fabrica;
