@@ -9,8 +9,8 @@ public sealed record ListarUsuariosQuery(
     string? Email = null,
     Genero? Genero = null,
     int? MesAniversario = null,
-    int Pagina = 1,
-    int TamanhoPagina = 10);
+    int Pagina = Paginacao.PaginaPadrao,
+    int TamanhoPagina = Paginacao.TamanhoPaginaPadrao);
 
 public sealed class ListarUsuariosQueryValidator : AbstractValidator<ListarUsuariosQuery>
 {
@@ -19,9 +19,11 @@ public sealed class ListarUsuariosQueryValidator : AbstractValidator<ListarUsuar
         RuleLevelCascadeMode = CascadeMode.Stop;
 
         RuleFor(x => x.Pagina)
-            .InclusiveBetween(1, 1_000_000).WithMessage(MensagensDeValidacao.PaginaForaDoIntervalo);
+            .InclusiveBetween(Paginacao.PaginaMinima, Paginacao.PaginaMaxima)
+            .WithMessage(MensagensDeValidacao.PaginaForaDoIntervalo);
         RuleFor(x => x.TamanhoPagina)
-            .InclusiveBetween(1, 100).WithMessage(MensagensDeValidacao.TamanhoPaginaForaDoIntervalo);
+            .InclusiveBetween(Paginacao.TamanhoPaginaMinimo, Paginacao.TamanhoPaginaMaximo)
+            .WithMessage(MensagensDeValidacao.TamanhoPaginaForaDoIntervalo);
         RuleFor(x => x.MesAniversario)
             .Must(mes => mes is null or >= 1 and <= 12)
             .WithMessage("O mês de aniversário deve estar entre 1 e 12.");

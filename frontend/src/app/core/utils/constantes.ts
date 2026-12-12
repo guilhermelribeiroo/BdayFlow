@@ -22,4 +22,9 @@ export const STATUS_NOTIFICACAO = [
   { label: 'Falha', value: 'Falha' },
 ] as const;
 
+// Defaults visuais das tabelas lazy; os limites de contrato (máx. 100 por página)
+// vivem no backend (Paginacao.cs) e são validados lá.
+export const PRIMEIRO_REGISTRO = 0;
+export const TAMANHO_PAGINA_PADRAO = 10;
+
 export const rotuloGenero = (g: Genero) => GENEROS.find((x) => x.value === g)?.label ?? g;

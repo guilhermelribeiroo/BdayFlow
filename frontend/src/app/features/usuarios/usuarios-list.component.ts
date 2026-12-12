@@ -10,7 +10,7 @@ import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { debounceTime } from 'rxjs';
 import { Genero, UsuarioResumo } from '../../core/models/api.models';
 import { UsuarioService } from '../../core/services/usuario.service';
-import { GENEROS, MESES, rotuloGenero } from '../../core/utils/constantes';
+import { GENEROS, MESES, PRIMEIRO_REGISTRO, TAMANHO_PAGINA_PADRAO, rotuloGenero } from '../../core/utils/constantes';
 import { formatarData } from '../../core/utils/datas';
 
 @Component({
@@ -72,8 +72,8 @@ export class UsuariosListComponent {
   readonly itens = signal<UsuarioResumo[]>([]);
   readonly total = signal(0);
   readonly carregando = signal(false);
-  readonly primeiro = signal(0);
-  readonly tamanho = signal(10);
+  readonly primeiro = signal(PRIMEIRO_REGISTRO);
+  readonly tamanho = signal(TAMANHO_PAGINA_PADRAO);
 
   readonly filtros = new FormGroup({
     nome: new FormControl(''),
@@ -90,8 +90,8 @@ export class UsuariosListComponent {
   }
 
   aoPaginar(e: TableLazyLoadEvent) {
-    this.primeiro.set(e.first ?? 0);
-    this.tamanho.set(e.rows ?? 10);
+    this.primeiro.set(e.first ?? PRIMEIRO_REGISTRO);
+    this.tamanho.set(e.rows ?? TAMANHO_PAGINA_PADRAO);
     this.carregar();
   }
 

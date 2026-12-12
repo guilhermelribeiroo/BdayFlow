@@ -9,7 +9,7 @@ import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Notificacao, StatusNotificacao } from '../../core/models/api.models';
 import { NotificacaoService } from '../../core/services/notificacao.service';
-import { STATUS_NOTIFICACAO } from '../../core/utils/constantes';
+import { PRIMEIRO_REGISTRO, STATUS_NOTIFICACAO, TAMANHO_PAGINA_PADRAO } from '../../core/utils/constantes';
 import { formatarData, toIsoDate } from '../../core/utils/datas';
 
 @Component({
@@ -64,16 +64,16 @@ export class NotificacoesListComponent {
   readonly total = signal(0);
   readonly carregando = signal(false);
   readonly executando = signal(false);
-  readonly primeiro = signal(0);
-  readonly tamanho = signal(10);
+  readonly primeiro = signal(PRIMEIRO_REGISTRO);
+  readonly tamanho = signal(TAMANHO_PAGINA_PADRAO);
 
   severidade(s: StatusNotificacao) {
     return s === 'Enviado' ? 'success' : s === 'Falha' ? 'danger' : 'warn';
   }
 
   aoPaginar(e: TableLazyLoadEvent) {
-    this.primeiro.set(e.first ?? 0);
-    this.tamanho.set(e.rows ?? 10);
+    this.primeiro.set(e.first ?? PRIMEIRO_REGISTRO);
+    this.tamanho.set(e.rows ?? TAMANHO_PAGINA_PADRAO);
     this.carregar();
   }
 
