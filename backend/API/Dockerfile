@@ -17,6 +17,9 @@ RUN dotnet publish "API/BdayFlow.API.csproj" \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish .
 USER $APP_UID
 EXPOSE 8080
