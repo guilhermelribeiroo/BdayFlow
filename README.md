@@ -170,3 +170,7 @@ npx ng build --configuration production
 - **Cache de CEP no backend:** expor endpoint proxy/cache na API para consultas de CEP em vez de o frontend chamar diretamente o ViaCEP.
 - **Pipeline de CI e testes E2E:** workflow (ex.: GitHub Actions) executando build, testes unitários/integração/frontend e suíte E2E (Playwright ou Cypress).
 - **Escala para milhões de usuários e múltiplos canais:** paginação por cursor (*keyset pagination*) e particionamento/fan-out por lotes na seleção diária, além de abstração de canal (`IEmail` -> `INotificadorCanal` para suportar e-mail e SMS mantendo histórico por canal).
+
+## Licença
+
+Este projeto está licenciado sob a Licença MIT. Consulte o arquivo `LICENSE` para mais detalhes.
