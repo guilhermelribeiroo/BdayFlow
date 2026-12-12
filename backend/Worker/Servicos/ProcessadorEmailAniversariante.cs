@@ -12,6 +12,7 @@ internal sealed class ProcessadorEmailAniversariante(
     IConfirmacaoEntregaEmail confirmacaoEntrega,
     TimeProvider relogio,
     ConfiguracaoWorker configuracao,
+    SmtpConfiguracao smtpConfiguracao,
     ILogger<ProcessadorEmailAniversariante> logger)
 {
     public async Task<ResultadoEnvioAniversario> ProcessarAsync(
@@ -39,7 +40,10 @@ internal sealed class ProcessadorEmailAniversariante(
         // no banco (ou em timeout ambíguo), a mensagem será reentregue. Consultamos o Mailpit pelo
         // Message-ID determinístico (usuario+ano = chave de negócio). Se já foi aceita, confirmamos
         // o envio no banco sem reenviar.
-        var messageId = MensagemAniversario.MessageId(usuarioId, dataReferencia.Year);
+        var messageId = MensagemAniversario.MessageId(
+            usuarioId,
+            dataReferencia.Year,
+            smtpConfiguracao.DominioDoRemetente);
         if (notificacao is { Status: StatusNotificacao.Pendente, Tentativas: > 0 }
             && await confirmacaoEntrega.JaEntregueAsync(messageId, cancellationToken))
         {

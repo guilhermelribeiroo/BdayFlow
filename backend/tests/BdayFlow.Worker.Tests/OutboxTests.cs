@@ -161,7 +161,10 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
             ["RabbitMq:User"] = "worker-tests",
             ["RabbitMq:Password"] = "worker-tests",
             ["Agendador:ExecutarNaInicializacao"] = "false",
-            ["Notificacoes:MaxTentativas"] = "3"
+            ["Notificacoes:MaxTentativas"] = "3",
+            ["Smtp:Host"] = "localhost",
+            ["Smtp:Port"] = "1025",
+            ["Smtp:Remetente"] = "parabens@bdayflow.local"
         });
         builder.Services.AddBdayFlowWorker(builder.Configuration, incluirAgendador: false);
         builder.Services.Replace(ServiceDescriptor.Singleton(broker));

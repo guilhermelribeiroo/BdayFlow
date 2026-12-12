@@ -45,6 +45,14 @@ public sealed class MensagemAniversarioTests
         Assert.Contains("28/02/2025", html);
     }
 
+    [Fact]
+    public void MessageId_usa_o_dominio_do_remetente()
+    {
+        var messageId = MensagemAniversario.MessageId(42, 2026, "exemplo.com");
+
+        Assert.Equal("<aniversario-42-2026@exemplo.com>", messageId);
+    }
+
     [Theory]
     [InlineData("RabbitMq:Host")]
     [InlineData("RabbitMq:User")]

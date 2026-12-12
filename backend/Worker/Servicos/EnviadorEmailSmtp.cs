@@ -1,30 +1,20 @@
-﻿using System.Globalization;
-using System.Net;
+﻿using System.Net;
 using System.Net.Mail;
 using System.Text;
 using BdayFlow.Domain.Entities;
-using BdayFlow.Infrastructure;
-using Microsoft.Extensions.Configuration;
 
 namespace BdayFlow.Worker.Servicos;
 
-internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviadorEmailAniversario
+internal sealed class EnviadorEmailSmtp(SmtpConfiguracao smtp) : IEnviadorEmailAniversario
 {
     public async Task EnviarAsync(
         Usuario usuario,
         DateOnly dataReferencia,
         CancellationToken cancellationToken)
     {
-        var host = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Host");
-        var portText = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Port");
-        var remetente = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Remetente");
-
-        if (!int.TryParse(portText, out var port) || port is < 1 or > 65535)
-            throw new InvalidOperationException($"A porta SMTP '{portText}' é inválida.");
-
         using var mensagem = new MailMessage
         {
-            From = new MailAddress(remetente),
+            From = new MailAddress(smtp.Remetente),
             Subject = $"Feliz aniversário, {usuario.Nome}!",
             SubjectEncoding = Encoding.UTF8,
             BodyEncoding = Encoding.UTF8,
@@ -41,13 +31,19 @@ internal sealed class EnviadorEmailSmtp(IConfiguration configuration) : IEnviado
             }
         };
         mensagem.To.Add(new MailAddress(usuario.Email));
-        mensagem.Headers["Message-ID"] = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
+        mensagem.Headers["Message-ID"] =
+            MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, smtp.DominioDoRemetente);
 
-        using var cliente = new SmtpClient(host, port)
+        using var cliente = new SmtpClient(smtp.Host, smtp.Porta)
         {
-            EnableSsl = false,
+            // EnableSsl usa STARTTLS na porta informada. O SmtpClient não suporta TLS
+            // implícito (porta 465); nesse caso use uma porta STARTTLS (ex.: 587).
+            EnableSsl = smtp.HabilitarSsl,
             DeliveryMethod = SmtpDeliveryMethod.Network
         };
+
+        if (smtp.Usuario is { } usuarioSmtp)
+            cliente.Credentials = new NetworkCredential(usuarioSmtp, smtp.Senha);
 
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

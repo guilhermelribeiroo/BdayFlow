@@ -210,7 +210,10 @@ public sealed class WorkerConsumerTests
             ["FusoHorario:Id"] = "America/Sao_Paulo",
             ["Agendador:ExecutarNaInicializacao"] = "false",
             ["Notificacoes:MaxTentativas"] = "3",
-            ["Outbox:IntervaloMs"] = "50"
+            ["Outbox:IntervaloMs"] = "50",
+            ["Smtp:Host"] = "localhost",
+            ["Smtp:Port"] = "1025",
+            ["Smtp:Remetente"] = "parabens@bdayflow.local"
         });
         builder.Services.AddBdayFlowWorker(builder.Configuration, incluirAgendador: false);
         builder.Services.Replace(ServiceDescriptor.Singleton<IRetryDelayPolicy>(

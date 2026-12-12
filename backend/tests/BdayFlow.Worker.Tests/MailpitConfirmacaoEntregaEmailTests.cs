@@ -4,6 +4,7 @@ using BdayFlow.Domain.Enums;
 using BdayFlow.Worker.Servicos;
 using BdayFlow.Worker.Tests.Support;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -12,6 +13,8 @@ namespace BdayFlow.Worker.Tests;
 [Collection(WorkerTestCollection.Name)]
 public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment environment)
 {
+    private const string DominioRemetente = "bdayflow.local";
+
     [Fact]
     public async Task Confirma_entrega_quando_message_id_deterministico_existe_no_mailpit()
     {
@@ -19,7 +22,7 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
 
         var usuario = CriarUsuario();
         var dataReferencia = new DateOnly(2026, 12, 10);
-        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
+        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
 
         using (var http = new HttpClient { BaseAddress = new Uri(environment.MailpitBaseUrl) })
         {
@@ -50,7 +53,7 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
 
         var confirmacao = CriarConfirmacao(environment.MailpitBaseUrl);
         var existe = await confirmacao.JaEntregueAsync(
-            MensagemAniversario.MessageId(99999, 2026),
+            MensagemAniversario.MessageId(99999, 2026, DominioRemetente),
             CancellationToken.None);
 
         Assert.False(existe);
@@ -59,12 +62,17 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
     [Fact]
     public async Task Sem_base_url_configurada_nao_confirma_e_degrada_para_fallback()
     {
-        var confirmacao = CriarConfirmacao(baseUrl: null);
+        var logger = new ColetorDeLogs();
+        var confirmacao = CriarConfirmacao(baseUrl: null, logger);
         var existe = await confirmacao.JaEntregueAsync(
-            MensagemAniversario.MessageId(1, 2026),
+            MensagemAniversario.MessageId(1, 2026, DominioRemetente),
             CancellationToken.None);
 
         Assert.False(existe);
+        Assert.Contains(
+            logger.Entradas,
+            entrada => entrada.Nivel == LogLevel.Warning
+                && entrada.Mensagem.Contains("at-least-once"));
     }
 
     [Fact]
@@ -73,13 +81,15 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
         // Porta sem listener: simula Mailpit fora do ar/indisponível.
         var confirmacao = CriarConfirmacao("http://127.0.0.1:59999");
         var existe = await confirmacao.JaEntregueAsync(
-            MensagemAniversario.MessageId(1, 2026),
+            MensagemAniversario.MessageId(1, 2026, DominioRemetente),
             CancellationToken.None);
 
         Assert.False(existe);
     }
 
-    private static MailpitConfirmacaoEntregaEmail CriarConfirmacao(string? baseUrl)
+    private static MailpitConfirmacaoEntregaEmail CriarConfirmacao(
+        string? baseUrl,
+        ILogger<MailpitConfirmacaoEntregaEmail>? logger = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -91,7 +101,24 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
         return new MailpitConfirmacaoEntregaEmail(
             new HttpClient { Timeout = TimeSpan.FromSeconds(2) },
             configuration,
-            NullLogger<MailpitConfirmacaoEntregaEmail>.Instance);
+            logger ?? NullLogger<MailpitConfirmacaoEntregaEmail>.Instance);
+    }
+
+    private sealed class ColetorDeLogs : ILogger<MailpitConfirmacaoEntregaEmail>
+    {
+        public List<(LogLevel Nivel, string Mensagem)> Entradas { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Entradas.Add((logLevel, formatter(state, exception)));
     }
 
     private static Usuario CriarUsuario() =>

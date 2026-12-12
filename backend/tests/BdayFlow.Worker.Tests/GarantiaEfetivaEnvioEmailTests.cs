@@ -14,6 +14,8 @@ namespace BdayFlow.Worker.Tests;
 [Collection(WorkerTestCollection.Name)]
 public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environment)
 {
+    private const string DominioRemetente = "bdayflow.local";
+
     [Fact]
     public async Task Reentrega_apos_queda_antes_de_confirmar_no_banco_confirma_sem_reenviar()
     {
@@ -22,7 +24,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
 
         var dataReferencia = new DateOnly(2026, 12, 10);
         var usuario = await CriarUsuarioAsync(dataReferencia);
-        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
+        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
         await InserirMensagemNoMailpitAsync(usuario, dataReferencia);
 
         // Simula queda: SMTP já aceitou (mensagem no Mailpit) e tentativa ficou pendente no banco.
@@ -59,7 +61,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
 
         var dataReferencia = new DateOnly(2026, 12, 10);
         var usuario = await CriarUsuarioAsync(dataReferencia);
-        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
+        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
 
         // Simula aceite SMTP seguido de perda de conexão antes da confirmação da aplicação.
         var enviador = new EnviadorQueAceitaNoMailpitMasFalha(environment, usuario, dataReferencia);
@@ -100,7 +102,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         var enviadorFalho = new EnviadorSempreFalha();
         var processador1 = new ProcessadorEmailAniversariante(
             environment.CreateDbContext(), enviadorFalho, confirmacao, TimeProvider.System, configWorker,
-            NullLogger<ProcessadorEmailAniversariante>.Instance);
+            CriarSmtp(), NullLogger<ProcessadorEmailAniversariante>.Instance);
         var r1 = await processador1.ProcessarAsync(usuario.Id, dataReferencia, CancellationToken.None);
         Assert.False(r1.Concluido);
         Assert.False(r1.Definitivo);
@@ -109,7 +111,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         var enviadorOk = new ContadorEnvio();
         var processador2 = new ProcessadorEmailAniversariante(
             environment.CreateDbContext(), enviadorOk, confirmacao, TimeProvider.System, configWorker,
-            NullLogger<ProcessadorEmailAniversariante>.Instance);
+            CriarSmtp(), NullLogger<ProcessadorEmailAniversariante>.Instance);
         var r2 = await processador2.ProcessarAsync(usuario.Id, dataReferencia, CancellationToken.None);
         Assert.True(r2.Concluido);
         Assert.Equal(1, enviadorOk.Chamadas);
@@ -128,7 +130,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
 
         var dataReferencia = new DateOnly(2026, 12, 10);
         var usuario = await CriarUsuarioAsync(dataReferencia);
-        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year);
+        var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
         await InserirMensagemNoMailpitAsync(usuario, dataReferencia);
 
         // Tentativa pendente já registrada (queda antes de confirmar no banco).
@@ -153,6 +155,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
                 new MailpitConfirmacaoEntregaEmail(new HttpClient(), configuration, NullLogger<MailpitConfirmacaoEntregaEmail>.Instance),
                 TimeProvider.System,
                 configWorker,
+                CriarSmtp(),
                 NullLogger<ProcessadorEmailAniversariante>.Instance)
             .ProcessarAsync(usuario.Id, dataReferencia, CancellationToken.None);
 
@@ -177,6 +180,8 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
             false,
             3);
 
+        var smtp = CriarSmtp();
+
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -195,8 +200,18 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
             confirmacao,
             TimeProvider.System,
             configWorker,
+            smtp,
             NullLogger<ProcessadorEmailAniversariante>.Instance);
     }
+
+    private static SmtpConfiguracao CriarSmtp() =>
+        new(
+            "localhost",
+            1025,
+            $"remetente@{DominioRemetente}",
+            HabilitarSsl: false,
+            Usuario: null,
+            Senha: null);
 
     private async Task<Usuario> CriarUsuarioAsync(DateOnly dataReferencia)
     {
@@ -230,7 +245,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
             HTML = MensagemAniversario.Html(usuario, dataReferencia),
             Headers = new Dictionary<string, string>
             {
-                ["Message-ID"] = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year)
+                ["Message-ID"] = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente)
             }
         });
         using var response = await http.PostAsync(
@@ -288,7 +303,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
                 HTML = MensagemAniversario.Html(usuario, dataReferencia),
                 Headers = new Dictionary<string, string>
                 {
-                    ["Message-ID"] = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year)
+                    ["Message-ID"] = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente)
                 }
             });
             using var response = await http.PostAsync(

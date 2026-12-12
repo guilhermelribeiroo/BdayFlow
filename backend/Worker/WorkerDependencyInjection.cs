@@ -16,6 +16,7 @@ internal static class WorkerDependencyInjection
         bool incluirAgendador = true)
     {
         services.AddSingleton(ConfiguracaoWorker.Ler(configuration));
+        services.AddSingleton(SmtpConfiguracao.Ler(configuration));
         services.AddSingleton<WorkerHealthState>();
         services.AddHealthChecks()
             .AddCheck<WorkerHealthCheck>("rabbitmq-consumers");

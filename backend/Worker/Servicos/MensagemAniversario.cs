@@ -10,8 +10,8 @@ internal static class MensagemAniversario
     private static readonly Lazy<string> TemplateTexto = new(() => CarregarTemplate("Aniversario.txt"));
     private static readonly Lazy<string> TemplateHtml = new(() => CarregarTemplate("Aniversario.html"));
 
-    public static string MessageId(long usuarioId, int ano) =>
-        $"<aniversario-{usuarioId}-{ano}@bdayflow.local>";
+    public static string MessageId(long usuarioId, int ano, string dominio) =>
+        $"<aniversario-{usuarioId}-{ano}@{dominio}>";
 
     public static int Idade(Usuario usuario, DateOnly dataReferencia) =>
         Usuario.CalcularIdade(usuario.DataNascimento, dataReferencia);

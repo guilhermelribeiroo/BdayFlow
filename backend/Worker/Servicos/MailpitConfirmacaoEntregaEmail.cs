@@ -18,7 +18,12 @@ internal sealed class MailpitConfirmacaoEntregaEmail(
     {
         var baseUrl = configuration["Mailpit:BaseUrl"];
         if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            logger.LogWarning(
+                "Mailpit:BaseUrl não configurada: a confirmação de entrega está desabilitada " +
+                "e o envio degrada para at-least-once (reenvio possível) para evitar perda.");
             return false;
+        }
 
         try
         {
