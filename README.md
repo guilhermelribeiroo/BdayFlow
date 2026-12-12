@@ -153,6 +153,7 @@ npx ng build --configuration production
 - **Retry e dead-letter:** falhas temporárias voltam por filas `retry.N` com atraso exponencial por mensagem (`Expiration`), a partir da base configurável `Notificacoes:AtrasoBaseSegundos` (padrão: 5s). Ao esgotar `Notificacoes:MaxTentativas`, a notificação vira `Falha` e a mensagem vai para `.dead`. Payload inválido vai direto para `.dead`, sem criar ou atualizar notificação.
 - **Seleção no banco:** os aniversariantes do dia são selecionados no PostgreSQL retornando apenas IDs. Nascidos em 29/02 são incluídos em 28/02 apenas em anos não bissextos.
 - **Consistência de endereços e exclusão:** a troca do endereço principal é transacional; a exclusão de usuário remove endereços e notificações em cascata. O `Location` de `POST /api/v1/usuarios/{id}/enderecos` aponta para o usuário, raiz do agregado. O campo `numero` é limitado a 10 dígitos.
+- **Consulta de CEP com cache em memória:** `GET /api/v1/ceps/{cep}` faz proxy para o ViaCEP usando `IMemoryCache` (positivo por 12h, negativo por 10min; falhas transitórias não são cacheadas). A escolha foi pela simplicidade: a API roda em instância única no compose e não há nova infraestrutura para operar. A implementação fica atrás de `ICacheCep`, então evoluir para **Redis** será uma troca localizada quando houver várias réplicas da API precisando compartilhar o mesmo cache, necessidade de preservar entradas entre reinícios, maior volume/escala ou necessidade de observabilidade e evicção centralizadas. Até lá, um Redis adicionaria serviço, rede, autenticação/persistência e modos de falha sem benefício proporcional.
 - **SMTP simples e configurável:** usa o `SmtpClient` embutido, com STARTTLS e credenciais opcionais. Ele não suporta TLS implícito (porta 465); para esse caso, seria necessária outra biblioteca, como MailKit.
 - **Observabilidade:** `CorrelationId` é persistido na outbox, propagado ao RabbitMQ e usado em logs e activities dos consumidores. Traces e métricas são exportados por OTLP para Collector, Tempo, Prometheus e Grafana. Ver [Observabilidade](#observabilidade-opentelemetry-prometheus-grafana-e-tempo).
 - **Demonstração reprodutível:** no compose, migrations e seed demo são ligados explicitamente. Fora dele, ambos ficam desligados por padrão; o seed é separado das migrations para não inserir dados fictícios em banco real.
@@ -160,7 +161,6 @@ npx ng build --configuration production
 ## O que ficou pendente / melhorias futuras
 
 - **Autenticação e autorização:** proteger endpoints administrativos com JWT/OAuth2.
-- **CEP no backend:** criar endpoint proxy/cache na API; hoje o frontend chama o ViaCEP diretamente e mantém apenas cache em memória.
 - **CI e E2E de frontend:** adicionar pipeline (ex.: GitHub Actions) e testes de navegador com Playwright ou Cypress. Já existe E2E de backend cobrindo o envio do Worker para o Mailpit.
 - **Escala e multicanais:** paginação por cursor, seleção diária em lotes/particionada e abstração de canal para e-mail, SMS e outros meios.
 
