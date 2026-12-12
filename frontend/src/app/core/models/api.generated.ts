@@ -28,6 +28,13 @@ export interface ApiSchemas {
     "dataNascimento": null | string;
     "enderecos": null | Array<ApiSchemas["CriarEnderecoRequest"]>;
   };
+  "EnderecoPorCepResponse": {
+    "cep": string;
+    "logradouro": string;
+    "bairro": string;
+    "cidade": string;
+    "uf": string;
+  };
   "EnderecoResponse": {
     "id": number;
     "usuarioId": number;
@@ -109,6 +116,16 @@ export interface ApiSchemas {
 }
 
 export interface ApiPaths {
+  "/api/v1/ceps/{cep}": {
+    "get": {
+      parameters: {
+        query: Record<never, never>;
+        path: {
+          "cep": string;
+        };
+      };
+    };
+  };
   "/api/v1/notificacoes": {
     "get": {
       parameters: {
