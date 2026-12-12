@@ -9,6 +9,9 @@ namespace BdayFlow.API;
 /// </summary>
 internal static class OpcoesJson
 {
+    /// <summary>Política de nomes usada na serialização (web defaults = camelCase).</summary>
+    public static JsonNamingPolicy NomeDePropriedade { get; } = JsonNamingPolicy.CamelCase;
+
     public static JsonSerializerOptions Criar()
     {
         var opcoes = new JsonSerializerOptions(JsonSerializerDefaults.Web);

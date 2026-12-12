@@ -196,21 +196,46 @@ public class UsuariosCriacaoEConsultaTests
     }
 
     [Fact]
-    public async Task Genero_inexistente_retorna_400()
+    public async Task Genero_inexistente_retorna_400_com_mensagem_em_portugues()
     {
         var resposta = await _cliente.PostAsJsonAsync(Rota, Dados.Usuario(genero: "Marciano"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         Assert.Equal("application/problem+json", resposta.Content.Headers.ContentType?.MediaType);
+
+        var problema = await resposta.LerJsonAsync();
+        Assert.Equal(
+            "Valor inválido ou em formato incorreto.",
+            problema.GetProperty("errors").GetProperty("genero")[0].GetString());
     }
 
     [Fact]
-    public async Task Post_sem_corpo_retorna_400()
+    public async Task Post_sem_corpo_retorna_400_com_a_mensagem_em_portugues()
     {
         var resposta = await _cliente.PostAsync(
             Rota, new StringContent(string.Empty, Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        var problema = await resposta.LerJsonAsync();
+        Assert.Equal(
+            "O corpo da requisição é obrigatório.",
+            problema.GetProperty("errors").GetProperty("corpo")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Json_malformado_retorna_400_sem_texto_do_framework()
+    {
+        var resposta = await _cliente.PostAsync(
+            Rota, new StringContent("{\"nome\":", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        var problema = await resposta.LerJsonAsync();
+        var texto = problema.GetRawText();
+
+        Assert.Contains("Valor inválido ou em formato incorreto.", texto);
+        Assert.DoesNotContain("JSON value", texto, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---------- GET ----------

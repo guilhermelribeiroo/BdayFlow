@@ -23,8 +23,19 @@ builder.Services
     {
         // Obrigatoriedade é validada pelo FluentValidation, com mensagens em português.
         opcoes.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+
+        // Traduz na origem as mensagens de binding do framework (corpo ausente,
+        // valor não numérico etc.), em vez de tentar reconhecer o texto em inglês.
+        ErrosDeModelo.LocalizarMensagensDeBinding(opcoes.ModelBindingMessageProvider);
     })
-    .AddJsonOptions(opcoes => OpcoesJson.Configurar(opcoes.JsonSerializerOptions))
+    .AddJsonOptions(opcoes =>
+    {
+        OpcoesJson.Configurar(opcoes.JsonSerializerOptions);
+
+        // Não expõe ao cliente as mensagens internas do System.Text.Json (em inglês).
+        // O erro de deserialização fica como JsonException e vira uma mensagem em português.
+        opcoes.AllowInputFormatterExceptionMessages = false;
+    })
     .ConfigureApiBehaviorOptions(opcoes =>
     {
         opcoes.InvalidModelStateResponseFactory = ErrosDeModelo.CriarResposta;

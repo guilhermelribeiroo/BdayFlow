@@ -168,6 +168,19 @@ public class UsuariosGerenciamentoTests
     }
 
     [Fact]
+    public async Task Pagina_nao_numerica_retorna_400_com_mensagem_em_portugues()
+    {
+        var resposta = await _cliente.GetAsync($"{RotaUsuarios}?pagina=abc");
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        var problema = await resposta.LerJsonAsync();
+        var mensagem = problema.GetProperty("errors").GetProperty("pagina")[0].GetString();
+
+        Assert.Equal("O valor 'abc' é inválido.", mensagem);
+    }
+
+    [Fact]
     public async Task OpenApi_expoe_exemplos_e_respostas_esperadas()
     {
         var resposta = await _cliente.GetAsync("/openapi/v1.json");

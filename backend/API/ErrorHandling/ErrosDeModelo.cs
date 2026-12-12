@@ -1,4 +1,8 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Formatters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
 namespace BdayFlow.API.ErrorHandling;
 
@@ -11,6 +15,30 @@ internal static class ErrosDeModelo
     public const string CorpoObrigatorio = "O corpo da requisição é obrigatório.";
     public const string ValorInvalido = "Valor inválido ou em formato incorreto.";
 
+    /// <summary>
+    /// Troca as mensagens padrão do binding (em inglês) pelas versões em português.
+    /// Assim o texto já nasce traduzido e não depende do runtime para ser reconhecido.
+    /// </summary>
+    public static void LocalizarMensagensDeBinding(DefaultModelBindingMessageProvider mensagens)
+    {
+        mensagens.SetMissingRequestBodyRequiredValueAccessor(() => CorpoObrigatorio);
+        mensagens.SetMissingBindRequiredValueAccessor(campo => $"O campo '{campo}' é obrigatório.");
+        mensagens.SetMissingKeyOrValueAccessor(() => "O valor é obrigatório.");
+        mensagens.SetValueMustNotBeNullAccessor(campo => $"O campo '{campo}' é obrigatório.");
+        mensagens.SetAttemptedValueIsInvalidAccessor(
+            (valor, campo) => $"O valor '{valor}' é inválido para o campo '{campo}'.");
+        mensagens.SetNonPropertyAttemptedValueIsInvalidAccessor(
+            valor => $"O valor '{valor}' é inválido.");
+        mensagens.SetUnknownValueIsInvalidAccessor(
+            campo => $"O valor informado é inválido para o campo '{campo}'.");
+        mensagens.SetNonPropertyUnknownValueIsInvalidAccessor(() => ValorInvalido);
+        mensagens.SetValueIsInvalidAccessor(valor => $"O valor '{valor}' é inválido.");
+        mensagens.SetValueMustBeANumberAccessor(
+            campo => $"O campo '{campo}' deve ser numérico.");
+        mensagens.SetNonPropertyValueMustBeANumberAccessor(
+            () => "O valor deve ser numérico.");
+    }
+
     public static IActionResult CriarResposta(ActionContext contexto)
     {
         var erros = contexto.ModelState
@@ -20,7 +48,7 @@ internal static class ErrosDeModelo
                 grupo => grupo.Key,
                 grupo => grupo
                     .SelectMany(entrada => entrada.Value!.Errors)
-                    .Select(erro => Traduzir(erro.ErrorMessage))
+                    .Select(Traduzir)
                     .Distinct()
                     .ToArray());
 
@@ -43,16 +71,15 @@ internal static class ErrosDeModelo
             ProblemasHttp.EscreverAsync(contexto.HttpContext, _problema);
     }
 
-    private static string Traduzir(string mensagem)
-    {
-        if (mensagem.Contains("non-empty request body", StringComparison.OrdinalIgnoreCase))
-            return CorpoObrigatorio;
-
-        if (mensagem.Contains("could not be converted", StringComparison.OrdinalIgnoreCase)
-            || mensagem.Contains("is invalid", StringComparison.OrdinalIgnoreCase)
-            || mensagem.Contains("JSON", StringComparison.Ordinal))
-            return ValorInvalido;
-
-        return mensagem;
-    }
+    /// <summary>
+    /// O tipo de exceção indica a categoria do erro de leitura: erros de JSON usam a
+    /// mensagem genérica em português, e os demais erros de binding já chegam traduzidos
+    /// pelo provedor de mensagens configurado em <see cref="LocalizarMensagensDeBinding"/>.
+    /// </summary>
+    private static string Traduzir(ModelError erro) =>
+        erro.Exception is JsonException or InputFormatterException
+            ? ValorInvalido
+            : string.IsNullOrWhiteSpace(erro.ErrorMessage)
+                ? ValorInvalido
+                : erro.ErrorMessage;
 }
