@@ -1,0 +1,215 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend-unit:
+    name: Backend unitário (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Domain
+            project: backend/tests/BdayFlow.Domain.Tests/BdayFlow.Domain.Tests.csproj
+          - name: Application
+            project: backend/tests/BdayFlow.Application.Tests/BdayFlow.Application.Tests.csproj
+          - name: API
+            project: backend/tests/BdayFlow.API.Tests/BdayFlow.API.Tests.csproj
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache de pacotes NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('backend/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restaurar dependências
+        run: dotnet restore ${{ matrix.project }}
+
+      - name: Testar ${{ matrix.name }}
+        run: >-
+          dotnet test ${{ matrix.project }}
+          -c Release
+          --no-restore
+          --filter "FullyQualifiedName!~IntegrationTests"
+          --logger "trx;LogFileName=${{ matrix.name }}.trx"
+          --results-directory ${{ runner.temp }}/test-results
+
+      - name: Publicar resultados dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-${{ matrix.name }}
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  backend-integration:
+    name: Backend integração (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Integration
+            project: backend/tests/BdayFlow.IntegrationTests/BdayFlow.IntegrationTests.csproj
+          - name: Worker
+            project: backend/tests/BdayFlow.Worker.Tests/BdayFlow.Worker.Tests.csproj
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache de pacotes NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('backend/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restaurar dependências
+        run: dotnet restore ${{ matrix.project }}
+
+      - name: Testar ${{ matrix.name }} com Testcontainers
+        run: >-
+          dotnet test ${{ matrix.project }}
+          -c Release
+          --no-restore
+          --logger "trx;LogFileName=${{ matrix.name }}.trx"
+          --results-directory ${{ runner.temp }}/test-results
+
+      - name: Publicar resultados dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-integration-${{ matrix.name }}
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testar frontend
+        run: npm run test:ci
+
+      - name: Build de produção
+        run: npm run build -- --configuration production
+
+  docker:
+    name: Docker (${{ matrix.name }})
+    needs: [backend-unit, backend-integration, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: API
+            context: backend
+            file: backend/API/Dockerfile
+            image: bdayflow-api
+            scope: api
+          - name: Worker
+            context: backend
+            file: backend/Worker/Dockerfile
+            image: bdayflow-worker
+            scope: worker
+          - name: Frontend
+            context: frontend
+            file: frontend/Dockerfile
+            image: bdayflow-frontend
+            scope: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Buildar imagem ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          load: true
+          tags: ${{ matrix.image }}:ci
+          cache-from: type=gha,scope=${{ matrix.scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.scope }}
+
+      - name: Escanear imagem ${{ matrix.name }}
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ matrix.image }}:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  compose-smoke:
+    name: Smoke do Docker Compose
+    if: github.event_name == 'workflow_dispatch'
+    needs: [backend-unit, backend-integration, frontend, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Subir stack
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Validar serviços
+        run: |
+          curl --fail --silent http://localhost:8080/health
+          curl --fail --silent http://localhost:4200/ > /dev/null
+          docker compose ps
+
+      - name: Encerrar stack
+        if: always()
+        run: docker compose down -v
