@@ -69,11 +69,15 @@ builder.Services.AddOpenApi("v1", opcoes =>
 
 var app = builder.Build();
 
-// Migrations e dados de exemplo na subida; podem ser desligados com Database:Inicializar=false
-// (os testes de integração controlam o próprio banco).
-if (app.Configuration.GetValue("Database:Inicializar", true))
+// Migrations na subida, desligadas por padrão no código e ligadas no compose
+// (os testes de integração controlam o próprio banco). O seed de demonstração é
+// uma decisão separada (Database:SeedDemo) para não inserir dados fictícios em
+// um banco real apenas porque as migrations estão habilitadas.
+if (app.Configuration.GetValue("Database:Inicializar", false))
 {
-    await DatabaseInitializer.InicializarAsync(app.Services);
+    await DatabaseInitializer.InicializarAsync(
+        app.Services,
+        app.Configuration.GetValue("Database:SeedDemo", false));
 }
 
 app.UseExceptionHandler();

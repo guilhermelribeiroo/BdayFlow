@@ -6,7 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace BdayFlow.Infrastructure.Persistence;
 
 /// <summary>
-/// Aplica as migrations e garante os dados de exemplo na subida da aplicação.
+/// Aplica as migrations na subida e, quando habilitado por configuração
+/// (<c>Database:SeedDemo</c>), garante os dados de exemplo.
 /// O seed é feito em código (e não com HasData) porque precisa de ao menos um
 /// aniversariante na data de execução, que muda todo dia.
 /// </summary>
@@ -16,6 +17,7 @@ public static class DatabaseInitializer
 
     public static async Task InicializarAsync(
         IServiceProvider services,
+        bool incluirDadosDeExemplo,
         CancellationToken cancellationToken = default)
     {
         using var escopo = services.CreateScope();
@@ -24,7 +26,11 @@ public static class DatabaseInitializer
         var relogio = escopo.ServiceProvider.GetRequiredService<TimeProvider>();
 
         await db.Database.MigrateAsync(cancellationToken);
-        await SeedAsync(db, relogio, cancellationToken);
+
+        // Migrations sempre; dados fictícios só quando explicitamente habilitados.
+        // Em produção, um banco real não recebe personas de demonstração por engano.
+        if (incluirDadosDeExemplo)
+            await SeedAsync(db, relogio, cancellationToken);
     }
 
     public static async Task SeedAsync(

@@ -110,6 +110,10 @@ services:
     environment: &app-env
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_HTTP_PORTS: "8080"
+      # Demo reprodutível: a API aplica as migrations e cria o seed com um
+      # aniversariante do dia. Fora do compose, ambos são desligados por padrão no código.
+      Database__Inicializar: "true"
+      Database__SeedDemo: "true"
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-bdayflow};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
       RabbitMq__Host: rabbitmq
       RabbitMq__Port: "5672"
