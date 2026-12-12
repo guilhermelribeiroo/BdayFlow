@@ -21,7 +21,7 @@ public sealed class MailpitConfirmacaoEntregaEmailTests(WorkerTestEnvironment en
         await environment.ResetMailpitAsync();
 
         var usuario = CriarUsuario();
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
         var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
 
         using (var http = new HttpClient { BaseAddress = new Uri(environment.MailpitBaseUrl) })

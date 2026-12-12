@@ -3,7 +3,7 @@ name: bdayflow
 services:
   # ---------------------------------------------------------------- infraestrutura
   postgres:
-    image: postgres:16
+    image: postgres:16.16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-bdayflow}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -19,7 +19,7 @@ services:
       retries: 10
 
   rabbitmq:
-    image: rabbitmq:3-management
+    image: rabbitmq:3.13.7-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-bdayflowuser}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-bdayflowdev}
@@ -38,7 +38,7 @@ services:
       start_period: 20s
 
   mailpit:
-    image: axllent/mailpit
+    image: axllent/mailpit:v1.35
     ports:
       - "1025:1025"   # SMTP
       - "8025:8025"   # caixa de entrada (interface web)

@@ -14,13 +14,13 @@ public sealed class WorkerTestEnvironment : IAsyncLifetime
 {
     private const string RabbitUser = "worker-tests";
     private const string RabbitPassword = "worker-tests";
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16.16-alpine")
         .Build();
-    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:3-management")
+    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:3.13.7-management-alpine")
         .WithUsername(RabbitUser)
         .WithPassword(RabbitPassword)
         .Build();
-    private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:latest")
+    private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:v1.35")
         .WithPortBinding(1025, true)
         .WithPortBinding(8025, true)
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/api/v1/messages")))
@@ -53,8 +53,17 @@ public sealed class WorkerTestEnvironment : IAsyncLifetime
     public async Task ResetDatabaseAsync()
     {
         await using var db = CreateDbContext();
+
+        // Deriva as tabelas do modelo EF para que uma entidade nova não vaze
+        // estado entre testes por esquecimento na lista de TRUNCATE.
+        var tabelas = db.Model.GetEntityTypes()
+            .Select(entidade => entidade.GetTableName())
+            .Where(nome => !string.IsNullOrWhiteSpace(nome))
+            .Distinct(StringComparer.Ordinal)
+            .Select(nome => $"\"{nome}\"");
+
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE TABLE mensagens_outbox, notificacoes_aniversario, enderecos, usuarios RESTART IDENTITY CASCADE;");
+            $"TRUNCATE TABLE {string.Join(", ", tabelas)} RESTART IDENTITY CASCADE;");
     }
 
     public async Task ResetQueuesAsync()

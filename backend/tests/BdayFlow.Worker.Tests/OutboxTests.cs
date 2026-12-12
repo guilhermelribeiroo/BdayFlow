@@ -29,7 +29,7 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
 
         var broker = new FlakyBrokerPublisher(falhasAntesDoSucesso: 1);
         using var host = CriarHost(broker);
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
 
         using (var scope = host.Services.CreateScope())
         {
@@ -129,7 +129,7 @@ public sealed class OutboxTests(WorkerTestEnvironment environment)
 
         var broker = new FlakyBrokerPublisher(0);
         using var host = CriarHost(broker);
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
         var correlationId = "corr-test-123";
 
         using (var scope = host.Services.CreateScope())

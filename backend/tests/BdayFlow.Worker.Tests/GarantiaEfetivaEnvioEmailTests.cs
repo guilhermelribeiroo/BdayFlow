@@ -22,7 +22,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         await environment.ResetDatabaseAsync();
         await environment.ResetMailpitAsync();
 
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
         var usuario = await CriarUsuarioAsync(dataReferencia);
         var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
         await InserirMensagemNoMailpitAsync(usuario, dataReferencia);
@@ -59,7 +59,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         await environment.ResetDatabaseAsync();
         await environment.ResetMailpitAsync();
 
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
         var usuario = await CriarUsuarioAsync(dataReferencia);
         var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
 
@@ -86,7 +86,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
     {
         await environment.ResetDatabaseAsync();
 
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
         var usuario = await CriarUsuarioAsync(dataReferencia);
 
         var configWorker = new ConfiguracaoWorker(new TimeOnly(8, 0), false, 3);
@@ -128,7 +128,7 @@ public sealed class GarantiaEfetivaEnvioEmailTests(WorkerTestEnvironment environ
         await environment.ResetDatabaseAsync();
         await environment.ResetMailpitAsync();
 
-        var dataReferencia = new DateOnly(2026, 12, 10);
+        var dataReferencia = DatasDeTeste.Referencia;
         var usuario = await CriarUsuarioAsync(dataReferencia);
         var messageId = MensagemAniversario.MessageId(usuario.Id, dataReferencia.Year, DominioRemetente);
         await InserirMensagemNoMailpitAsync(usuario, dataReferencia);
