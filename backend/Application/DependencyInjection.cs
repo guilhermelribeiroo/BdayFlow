@@ -1,4 +1,5 @@
 using System.Globalization;
+using BdayFlow.Application.Enderecos;
 using BdayFlow.Application.Notificacoes;
 using BdayFlow.Application.Usuarios;
 using FluentValidation;
@@ -17,6 +18,7 @@ public static class DependencyInjection
 
         services.AddScoped<UsuarioService>();
         services.AddScoped<NotificacaoService>();
+        services.AddScoped<CepService>();
 
         return services;
     }

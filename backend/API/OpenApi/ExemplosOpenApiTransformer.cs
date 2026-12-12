@@ -93,6 +93,7 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             ("Usuarios", "AtualizarEndereco") => ExemploEnderecoResponse(principal: true),
             ("Rotinas", "Executar") => new ExecutarRotinaResponse(DataExemplo),
             ("Notificacoes", "Listar") => ExemploPaginaNotificacoes(),
+            ("Ceps", "Buscar") => ExemploEnderecoPorCep(),
             _ => null
         };
 
@@ -141,6 +142,12 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             StatusCodes.Status500InternalServerError,
             "Erro interno",
             "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte."));
+
+        AplicarExemplo(operation, "502", ExemploProblema(
+            instancia,
+            StatusCodes.Status502BadGateway,
+            "Falha no gateway",
+            ConsultaCepIndisponivelException.Mensagem));
     }
 
     /// <summary>Primeiro campo/mensagem que cada operação realmente pode devolver em 400.</summary>
@@ -156,12 +163,14 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             ("Usuarios", "AdicionarEndereco") => ("cep", Endereco.MensagemCepInvalido),
             ("Usuarios", "AtualizarEndereco") => ("cep", Endereco.MensagemCepInvalido),
             ("Rotinas", "Executar") => ("data", ErrosDeModelo.ValorInvalido),
+            ("Ceps", "Buscar") => ("cep", MensagensDeValidacao.CepInvalido),
             _ => ("corpo", ErrosDeModelo.CorpoObrigatorio)
         };
 
     private static string MensagemNaoEncontrado(string controlador, string acao) =>
         (controlador, acao) switch
         {
+            ("Ceps", "Buscar") => NaoEncontradoException.MensagemCepNaoEncontrado,
             ("Usuarios", "AdicionarEndereco" or "AtualizarEndereco" or "RemoverEndereco")
                 => NaoEncontradoException.MensagemEnderecoNaoEncontrado,
             _ => NaoEncontradoException.MensagemUsuarioNaoEncontrado
@@ -251,6 +260,14 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             "Blumenau",
             "SC",
             principal);
+
+    private static EnderecoPorCepResponse ExemploEnderecoPorCep() =>
+        new(
+            "89010000",
+            "Rua XV de Novembro",
+            "Centro",
+            "Blumenau",
+            "SC");
 
     private static EnderecoResponse ExemploEnderecoResponse(bool principal) =>
         new(

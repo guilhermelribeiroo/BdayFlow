@@ -122,6 +122,11 @@ services:
       Smtp__Host: mailpit
       Smtp__Port: "1025"
       Smtp__Remetente: ${SMTP_REMETENTE:-parabens@bdayflow.local}
+      ViaCep__BaseUrl: ${VIACEP_BASE_URL:-https://viacep.com.br/ws}
+      ViaCep__TimeoutSegundos: ${VIACEP_TIMEOUT_SEGUNDOS:-}
+      Cep__CachePositivoMinutos: ${CEP_CACHE_POSITIVO_MINUTOS:-}
+      Cep__CacheNegativoMinutos: ${CEP_CACHE_NEGATIVO_MINUTOS:-}
+      Cep__CacheMaximoEntradas: ${CEP_CACHE_MAXIMO_ENTRADAS:-}
       # Fuso único da aplicação (API e Worker);
       FusoHorario__Id: ${FUSO_HORARIO_ID:-${AGENDADOR_FUSO:-}}
       # Export OTLP para o OpenTelemetry Collector (traces -> Tempo, métricas -> Prometheus).

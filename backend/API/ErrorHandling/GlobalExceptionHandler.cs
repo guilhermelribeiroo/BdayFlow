@@ -1,3 +1,4 @@
+using BdayFlow.Application.Enderecos;
 using BdayFlow.Domain.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
@@ -31,6 +32,10 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             NaoEncontradoException => ProblemasHttp.Criar(
                 httpContext, StatusCodes.Status404NotFound, "Recurso não encontrado", exception.Message),
 
+            ConsultaCepIndisponivelException => ProblemasHttp.Criar(
+                httpContext, StatusCodes.Status502BadGateway, "Falha no gateway",
+                ConsultaCepIndisponivelException.Mensagem),
+
             ConflitoException conflito when conflito.Campo is { } campo => ProblemasHttp.CriarValidacao(
                 httpContext,
                 new Dictionary<string, string[]> { [campo] = [conflito.Message] },
@@ -57,6 +62,11 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         {
             // Detalhes técnicos só no log; nunca na resposta.
             _logger.LogError(exception, "Erro não tratado na requisição {Metodo} {Caminho}.",
+                httpContext.Request.Method, httpContext.Request.Path);
+        }
+        else if (exception is ConsultaCepIndisponivelException)
+        {
+            _logger.LogWarning(exception, "Serviço externo de CEP indisponível na requisição {Metodo} {Caminho}.",
                 httpContext.Request.Method, httpContext.Request.Path);
         }
         else

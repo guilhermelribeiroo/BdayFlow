@@ -9,13 +9,15 @@ import { API_URL } from '../services/usuario.service';
  * Tratamento centralizado de erros da API.
  * - 400/409 com `errors`: não exibe toast; o formulário mostra a mensagem junto ao campo.
  * - demais erros: toast (detalhe da API para 404/422; mensagem genérica para 5xx/rede).
- * Chamadas fora da API (ex.: ViaCEP) são tratadas pelo próprio serviço.
+ * A consulta de CEP é tratada pelo próprio serviço (resultado inline no formulário),
+ * por isso não exibe toast nem para 404 nem para falha do provedor.
  */
 export const erroInterceptor: HttpInterceptorFn = (req, next) => {
   const toast = inject(MessageService);
   return next(req).pipe(
     catchError((err: unknown) => {
-      if (err instanceof HttpErrorResponse && req.url.startsWith(API_URL)) {
+      const ehConsultaCep = req.url.startsWith(`${API_URL}/ceps/`);
+      if (err instanceof HttpErrorResponse && req.url.startsWith(API_URL) && !ehConsultaCep) {
         const p = err.error as ProblemDetails | null;
         const temErrosDeCampo = (err.status === 400 || err.status === 409) && !!p?.errors;
         if (!temErrosDeCampo) {

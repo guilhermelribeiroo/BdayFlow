@@ -11,6 +11,117 @@
     }
   ],
   "paths": {
+    "/api/v1/ceps/{cep}": {
+      "get": {
+        "tags": [
+          "Ceps"
+        ],
+        "summary": "Busca logradouro, bairro, cidade e UF a partir do CEP.",
+        "parameters": [
+          {
+            "name": "cep",
+            "in": "path",
+            "description": "CEP com 8 dígitos, com ou sem máscara.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CEP encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnderecoPorCepResponse"
+                },
+                "example": {
+                  "cep": "89010000",
+                  "logradouro": "Rua XV de Novembro",
+                  "bairro": "Centro",
+                  "cidade": "Blumenau",
+                  "uf": "SC"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CEP inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "title": "Dados de entrada inválidos",
+                  "status": 400,
+                  "detail": "Um ou mais campos são inválidos. Corrija os erros indicados e tente novamente.",
+                  "instance": "/api/v1/ceps/{cep}",
+                  "errors": {
+                    "cep": [
+                      "Informe um CEP válido com 8 dígitos."
+                    ]
+                  },
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CEP não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Recurso não encontrado",
+                  "status": 404,
+                  "detail": "CEP não encontrado.",
+                  "instance": "/api/v1/ceps/{cep}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro inesperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Erro interno",
+                  "status": 500,
+                  "detail": "Ocorreu um erro inesperado. Se o problema persistir, informe o traceId ao suporte.",
+                  "instance": "/api/v1/ceps/{cep}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Serviço externo de CEP indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Falha no gateway",
+                  "status": 502,
+                  "detail": "O serviço de consulta de CEP está indisponível no momento. Tente novamente em instantes.",
+                  "instance": "/api/v1/ceps/{cep}",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notificacoes": {
       "get": {
         "tags": [
@@ -1423,6 +1534,33 @@
           }
         }
       },
+      "EnderecoPorCepResponse": {
+        "required": [
+          "cep",
+          "logradouro",
+          "bairro",
+          "cidade",
+          "uf"
+        ],
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": "string"
+          },
+          "logradouro": {
+            "type": "string"
+          },
+          "bairro": {
+            "type": "string"
+          },
+          "cidade": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string"
+          }
+        }
+      },
       "EnderecoResponse": {
         "required": [
           "id",
@@ -1861,6 +1999,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Ceps"
+    },
     {
       "name": "Notificacoes"
     },

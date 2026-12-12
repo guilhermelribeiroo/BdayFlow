@@ -4,6 +4,7 @@ using BdayFlow.API.Health;
 using BdayFlow.API.OpenApi;
 using BdayFlow.Application;
 using BdayFlow.Infrastructure;
+using BdayFlow.Infrastructure.Enderecos;
 using BdayFlow.Infrastructure.Observability;
 using BdayFlow.Infrastructure.Persistence;
 using OpenTelemetry.Trace;
@@ -13,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddConsultaCepBackend(builder.Configuration);
 builder.Services.AddBdayFlowObservability(builder.Configuration, BdayFlowDiagnostics.ServiceNameApi);
 builder.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddAspNetCoreInstrumentation(o =>
     o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health")));

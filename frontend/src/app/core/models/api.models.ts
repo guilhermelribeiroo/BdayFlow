@@ -45,14 +45,7 @@ export interface NotificacaoFiltro {
   tamanhoPagina: number;
 }
 
-export interface ViaCepResponse {
-  cep?: string;
-  logradouro?: string;
-  bairro?: string;
-  localidade?: string;
-  uf?: string;
-  erro?: boolean | string;
-}
+export type EnderecoPorCep = ApiSchemas['EnderecoPorCepResponse'];
 
 export type ResultadoCep =
   | { status: 'ok'; logradouro: string; bairro: string; cidade: string; uf: string }

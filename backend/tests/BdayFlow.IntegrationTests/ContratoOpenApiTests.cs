@@ -47,6 +47,7 @@ public class ContratoOpenApiTests
             "/api/v1/usuarios/{id}",
             "/api/v1/usuarios/{id}/enderecos",
             "/api/v1/usuarios/{id}/enderecos/{enderecoId}",
+            "/api/v1/ceps/{cep}",
         ];
         Assert.Equal(rotasEsperadas.ToHashSet(), paths);
 
@@ -77,6 +78,8 @@ public class ContratoOpenApiTests
             ["id", "usuarioId", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "principal"]);
         AssertPropriedades(schemas, "NotificacaoResponse",
             ["id", "usuarioId", "usuarioNome", "email", "ano", "dataReferencia", "status", "tentativas", "dataEnvio", "erro"]);
+        AssertPropriedades(schemas, "EnderecoPorCepResponse",
+            ["cep", "logradouro", "bairro", "cidade", "uf"]);
         AssertPropriedades(schemas, "PagedResultOfUsuarioResumo",
             ["items", "pagina", "tamanhoPagina", "total"]);
         AssertPropriedades(schemas, "PagedResultOfNotificacaoResponse",

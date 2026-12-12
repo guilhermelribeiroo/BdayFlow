@@ -39,6 +39,17 @@ describe('erroInterceptor', () => {
     expect(toast.add).not.toHaveBeenCalled();
   });
 
+  it('não exibe toast para consulta de CEP (tratada inline pelo formulário)', () => {
+    http.get('/api/v1/ceps/99999999').subscribe({ error: () => {} });
+
+    ctrl.expectOne('/api/v1/ceps/99999999').flush(
+      { status: 404, title: 'Recurso não encontrado', detail: 'CEP não encontrado.' },
+      { status: 404, statusText: 'Not Found' },
+    );
+
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
   it('exibe toast de erro inesperado para 500', () => {
     http.get('/api/v1/usuarios').subscribe({ error: () => {} });
 
