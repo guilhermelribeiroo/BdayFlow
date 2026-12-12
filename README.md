@@ -122,13 +122,15 @@ Execute toda a suíte na raiz:
 dotnet test .\backend\backend.slnx
 ```
 
-Para rodar apenas os testes unitários (sem precisar do Docker):
+Para rodar apenas os testes unitários (sem Docker), execute os projetos que não usam Testcontainers:
 
 ```powershell
-dotnet test .\backend\backend.slnx --filter "FullyQualifiedName!~IntegrationTests&FullyQualifiedName!~WorkerConsumerTests"
+dotnet test .\backend\tests\BdayFlow.Domain.Tests\BdayFlow.Domain.Tests.csproj
+dotnet test .\backend\tests\BdayFlow.Application.Tests\BdayFlow.Application.Tests.csproj
+dotnet test .\backend\tests\BdayFlow.API.Tests\BdayFlow.API.Tests.csproj
 ```
 
-> **Pré-requisito para integração e worker:** os projetos `BdayFlow.IntegrationTests` e `BdayFlow.Worker.Tests` (`WorkerConsumerTests`, `OutboxTests` e os testes da garantia de envio/Mailpit) utilizam **Testcontainers** e exigem o **Docker em execução** para subir containers temporários de PostgreSQL, RabbitMQ e Mailpit.
+> **Pré-requisito para integração e worker:** os projetos `BdayFlow.IntegrationTests` e `BdayFlow.Worker.Tests` utilizam **Testcontainers** e exigem o **Docker em execução** para subir containers temporários de PostgreSQL, RabbitMQ e Mailpit. No GitHub Actions, eles rodam no job separado de integração.
 
 ### Frontend
 
