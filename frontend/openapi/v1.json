@@ -184,6 +184,9 @@
             "description": "A execução foi publicada na fila.",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutarRotinaResponse"
+                },
                 "example": {
                   "dataReferencia": "2026-12-10"
                 }
@@ -369,7 +372,7 @@
           "Usuarios"
         ],
         "summary": "Cadastra um usuário com ao menos um endereço.",
-        "description": "O e-mail deve ser único (sem diferenciar maiúsculas de minúsculas). O CEP é enviado com\n8 dígitos, sem máscara. Com mais de um endereço, exatamente um deve ter `principal` verdadeiro.\n\nExemplo:\n\n    {\n      \"nome\": \"Ana\",\n      \"sobrenome\": \"Silva\",\n      \"email\": \"ana.silva@exemplo.com\",\n      \"genero\": \"Feminino\",\n      \"dataNascimento\": \"1990-05-20\",\n      \"enderecos\": [\n        {\n          \"cep\": \"89010000\",\n          \"logradouro\": \"Rua XV de Novembro\",\n          \"numero\": \"100\",\n          \"complemento\": \"Sala 2\",\n          \"bairro\": \"Centro\",\n          \"cidade\": \"Blumenau\",\n          \"uf\": \"SC\",\n          \"principal\": true\n        }\n      ]\n    }",
+        "description": "O e-mail deve ser único (sem diferenciar maiúsculas de minúsculas). O CEP é enviado com\r\n8 dígitos, sem máscara. Com mais de um endereço, exatamente um deve ter `principal` verdadeiro.\r\n\r\nExemplo:\r\n\r\n    {\r\n      \"nome\": \"Ana\",\r\n      \"sobrenome\": \"Silva\",\r\n      \"email\": \"ana.silva@exemplo.com\",\r\n      \"genero\": \"Feminino\",\r\n      \"dataNascimento\": \"1990-05-20\",\r\n      \"enderecos\": [\r\n        {\r\n          \"cep\": \"89010000\",\r\n          \"logradouro\": \"Rua XV de Novembro\",\r\n          \"numero\": \"100\",\r\n          \"complemento\": \"Sala 2\",\r\n          \"bairro\": \"Centro\",\r\n          \"cidade\": \"Blumenau\",\r\n          \"uf\": \"SC\",\r\n          \"principal\": true\r\n        }\r\n      ]\r\n    }",
         "requestBody": {
           "content": {
             "application/json": {
@@ -860,7 +863,7 @@
         "tags": [
           "Usuarios"
         ],
-        "summary": "Adiciona um endereço ao usuário.\nO cabeçalho Location aponta para o recurso do usuário, que agrega seus endereços.",
+        "summary": "Adiciona um endereço ao usuário.\r\nO cabeçalho Location aponta para o recurso do usuário, que agrega seus endereços.",
         "parameters": [
           {
             "name": "id",
@@ -1491,6 +1494,18 @@
               "null",
               "string"
             ],
+            "format": "date"
+          }
+        }
+      },
+      "ExecutarRotinaResponse": {
+        "required": [
+          "dataReferencia"
+        ],
+        "type": "object",
+        "properties": {
+          "dataReferencia": {
+            "type": "string",
             "format": "date"
           }
         }

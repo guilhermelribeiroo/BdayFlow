@@ -43,6 +43,9 @@ export interface ApiSchemas {
   "ExecutarRotinaRequest": {
     "data": null | string;
   };
+  "ExecutarRotinaResponse": {
+    "dataReferencia": string;
+  };
   "Genero": "Masculino" | "Feminino" | "Outro" | "PrefiroNaoInformar";
   "NotificacaoResponse": {
     "id": number;

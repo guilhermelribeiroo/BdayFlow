@@ -23,7 +23,7 @@ public sealed class RotinasController : ControllerBase
     /// <response code="400">Corpo da requisição inválido.</response>
     /// <response code="500">Erro inesperado.</response>
     [HttpPost]
-    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ExecutarRotinaResponse>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Executar(
@@ -34,7 +34,7 @@ public sealed class RotinasController : ControllerBase
             ?? DateOnly.FromDateTime(_relogio.GetLocalNow().DateTime);
 
         await _publisher.PublicarAsync(data, cancellationToken);
-        return Accepted(new { dataReferencia = data });
+        return Accepted(new ExecutarRotinaResponse(data));
     }
 }
 

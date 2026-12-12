@@ -5,6 +5,7 @@ using BdayFlow.API.ErrorHandling;
 using BdayFlow.Application.Common;
 using BdayFlow.Application.Enderecos;
 using BdayFlow.Application.Notificacoes;
+using BdayFlow.Application.Rotinas;
 using BdayFlow.Application.Usuarios;
 using BdayFlow.Domain.Entities;
 using BdayFlow.Domain.Enums;
@@ -90,7 +91,7 @@ internal sealed class ExemplosOpenApiTransformer : IOpenApiOperationTransformer
             ("Usuarios", "Atualizar") => ExemploUsuarioResponse(),
             ("Usuarios", "AdicionarEndereco") => ExemploEnderecoResponse(principal: true),
             ("Usuarios", "AtualizarEndereco") => ExemploEnderecoResponse(principal: true),
-            ("Rotinas", "Executar") => new { dataReferencia = DataExemplo },
+            ("Rotinas", "Executar") => new ExecutarRotinaResponse(DataExemplo),
             ("Notificacoes", "Listar") => ExemploPaginaNotificacoes(),
             _ => null
         };
