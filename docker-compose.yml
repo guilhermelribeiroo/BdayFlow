@@ -158,18 +158,24 @@ services:
       <<: *app-env
       Agendador__Horario: ${AGENDADOR_HORARIO:-}
       # true = roda a rotina do dia ao subir (o avaliador vê o e-mail logo no primeiro teste; é idempotente)
-      # Defaults de comportamento (horário, inicialização, tentativas, intervalo) vivem no código;
+      # Defaults de comportamento (horário, inicialização, tentativas, outbox e timeouts) vivem no código;
       # aqui só repassam o override do .env — em branco, o código usa o padrão da aplicação.
       Agendador__ExecutarNaInicializacao: ${AGENDADOR_EXECUTAR_NA_INICIALIZACAO:-}
       Notificacoes__MaxTentativas: ${NOTIFICACOES_MAX_TENTATIVAS:-}
+      Notificacoes__AtrasoBaseSegundos: ${NOTIFICACOES_ATRASO_BASE_SEGUNDOS:-}
       Outbox__IntervaloMs: ${OUTBOX_INTERVALO_MS:-}
+      Outbox__TamanhoLote: ${OUTBOX_TAMANHO_LOTE:-}
       # confirmação pós-SMTP (Mailpit) para evitar reenvio quando o processo cai após o aceite SMTP
       Mailpit__BaseUrl: ${MAILPIT_BASE_URL:-http://mailpit:8025}
+      Mailpit__TimeoutSegundos: ${MAILPIT_TIMEOUT_SEGUNDOS:-}
       # SMTP real: habilite STARTTLS e credenciais ao apontar para um provedor.
       # O SmtpClient não suporta TLS implícito (porta 465); use uma porta STARTTLS (ex.: 587).
       Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-}
       Smtp__Username: ${SMTP_USERNAME:-}
       Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__TimeoutSegundos: ${SMTP_TIMEOUT_SEGUNDOS:-}
+      RabbitMq__TimeoutConfirmacaoSegundos: ${RABBITMQ_TIMEOUT_CONFIRMACAO_SEGUNDOS:-}
+      RabbitMq__IntervaloReconexaoSegundos: ${RABBITMQ_INTERVALO_RECONEXAO_SEGUNDOS:-}
     depends_on:
       api:
         condition: service_healthy

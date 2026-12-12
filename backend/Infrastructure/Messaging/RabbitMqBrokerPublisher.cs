@@ -33,7 +33,7 @@ internal sealed class RabbitMqBrokerPublisher :
             mandatory: true,
             basicProperties: propriedades,
             body: payload);
-        canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
+        canal.WaitForConfirmsOrDie(RabbitMqConexoes.ObterTimeoutConfirmacao(_configuration));
     }
 
     public void Dispose()

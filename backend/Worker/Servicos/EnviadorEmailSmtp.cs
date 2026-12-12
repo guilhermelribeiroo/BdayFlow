@@ -47,7 +47,7 @@ internal sealed class EnviadorEmailSmtp(SmtpConfiguracao smtp) : IEnviadorEmailA
 
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        timeout.CancelAfter(smtp.TimeoutEnvio);
         await cliente.SendMailAsync(mensagem, timeout.Token);
     }
 }

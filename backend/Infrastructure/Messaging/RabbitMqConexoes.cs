@@ -1,3 +1,4 @@
+using BdayFlow.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
@@ -11,8 +12,6 @@ namespace BdayFlow.Infrastructure.Messaging;
 /// </summary>
 public static class RabbitMqConexoes
 {
-    private static readonly TimeSpan IntervaloEntreTentativas = TimeSpan.FromSeconds(5);
-
     public static ConnectionFactory Criar(IConfiguration configuration)
     {
         var host = ConfiguracaoObrigatoria.Obter(configuration, "RabbitMq:Host");
@@ -35,7 +34,7 @@ public static class RabbitMqConexoes
             Password = senha,
             DispatchConsumersAsync = true,
             AutomaticRecoveryEnabled = true,
-            NetworkRecoveryInterval = TimeSpan.FromSeconds(5)
+            NetworkRecoveryInterval = ObterIntervaloReconexao(configuration)
         };
     }
 
@@ -51,6 +50,8 @@ public static class RabbitMqConexoes
         ILogger logger,
         CancellationToken stoppingToken)
     {
+        var intervalo = ObterIntervaloReconexao(configuration);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -66,13 +67,23 @@ public static class RabbitMqConexoes
                     ex,
                     "RabbitMQ indisponível ao iniciar o consumidor da fila {Fila}; nova tentativa em {AtrasoSegundos}s.",
                     fila,
-                    IntervaloEntreTentativas.TotalSeconds);
-                await Task.Delay(IntervaloEntreTentativas, stoppingToken);
+                    intervalo.TotalSeconds);
+                await Task.Delay(intervalo, stoppingToken);
             }
         }
 
         throw new OperationCanceledException(stoppingToken);
     }
+
+    /// <summary>Tempo máximo de espera pelo confirm de uma publicação.</summary>
+    public static TimeSpan ObterTimeoutConfirmacao(IConfiguration configuration) =>
+        TimeSpan.FromSeconds(ConfiguracaoOpcional.ObterInteiro(
+            configuration, "RabbitMq:TimeoutConfirmacaoSegundos", padrao: 5, minimo: 1, maximo: 300));
+
+    /// <summary>Intervalo entre tentativas de reconexão com o broker.</summary>
+    public static TimeSpan ObterIntervaloReconexao(IConfiguration configuration) =>
+        TimeSpan.FromSeconds(ConfiguracaoOpcional.ObterInteiro(
+            configuration, "RabbitMq:IntervaloReconexaoSegundos", padrao: 5, minimo: 1, maximo: 300));
 
     /// <summary>Declara uma fila durável não exclusiva e não temporária, com os argumentos informados.</summary>
     public static void DeclararFila(

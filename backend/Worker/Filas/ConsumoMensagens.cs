@@ -60,6 +60,7 @@ internal static class ConsumoMensagens
         IModel canal,
         BasicDeliverEventArgs entrega,
         string filaDeadLetter,
+        TimeSpan timeoutConfirmacao,
         string? correlationId)
     {
         var propriedades = canal.CreateBasicProperties();
@@ -72,7 +73,7 @@ internal static class ConsumoMensagens
             mandatory: true,
             basicProperties: propriedades,
             body: entrega.Body);
-        canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
+        canal.WaitForConfirmsOrDie(timeoutConfirmacao);
         canal.BasicAck(entrega.DeliveryTag, multiple: false);
     }
 }

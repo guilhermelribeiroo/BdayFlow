@@ -25,6 +25,7 @@ internal sealed class ConsumidorExecucoesAniversariantes(
         using var conexao = await RabbitMqConexoes.CriarConexaoComRetryAsync(
             configuration, FilasAniversariantes.Execucoes, logger, stoppingToken);
         using var canal = conexao.CreateModel();
+        var timeoutConfirmacao = RabbitMqConexoes.ObterTimeoutConfirmacao(configuration);
         RabbitMqConexoes.DeclararFila(canal, FilasAniversariantes.ExecucoesDeadLetter);
         RabbitMqConexoes.DeclararFila(canal, FilasAniversariantes.Execucoes);
         canal.ConfirmSelect();
@@ -55,7 +56,8 @@ internal sealed class ConsumidorExecucoesAniversariantes(
                 logger.LogError(ex, "Mensagem inválida na fila de execuções; enviando para dead-letter. CorrelationId={CorrelationId}.", correlationId);
                 try
                 {
-                    ConsumoMensagens.MoverParaDeadLetter(canal, entrega, FilasAniversariantes.ExecucoesDeadLetter, correlationId);
+                    ConsumoMensagens.MoverParaDeadLetter(
+                        canal, entrega, FilasAniversariantes.ExecucoesDeadLetter, timeoutConfirmacao, correlationId);
                 }
                 catch (Exception deadLetterException)
                 {

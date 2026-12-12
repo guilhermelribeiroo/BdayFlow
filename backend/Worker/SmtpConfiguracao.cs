@@ -18,6 +18,9 @@ internal sealed record SmtpConfiguracao(
     string? Usuario,
     string? Senha)
 {
+    /// <summary>Tempo máximo para o aceite SMTP (configurável por Smtp:TimeoutSegundos).</summary>
+    public TimeSpan TimeoutEnvio { get; init; } = TimeSpan.FromSeconds(15);
+
     public static SmtpConfiguracao Ler(IConfiguration configuration)
     {
         var host = ConfiguracaoObrigatoria.Obter(configuration, "Smtp:Host");
@@ -60,7 +63,11 @@ internal sealed record SmtpConfiguracao(
             remetente,
             habilitarSsl,
             temUsuario ? usuario : null,
-            temSenha ? senha : null);
+            temSenha ? senha : null)
+        {
+            TimeoutEnvio = TimeSpan.FromSeconds(ConfiguracaoOpcional.ObterInteiro(
+                configuration, "Smtp:TimeoutSegundos", padrao: 15, minimo: 1, maximo: 600))
+        };
     }
 
     public string DominioDoRemetente => new MailAddress(Remetente).Host;

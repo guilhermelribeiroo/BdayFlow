@@ -129,6 +129,40 @@ public sealed class SmtpConfiguracaoTests
         Assert.Contains("remetente SMTP", erro.Message);
     }
 
+    [Fact]
+    public void Ler_usa_timeout_de_envio_padrao_de_15s()
+    {
+        var smtp = SmtpConfiguracao.Ler(CriarConfiguracao(ValoresValidos()));
+
+        Assert.Equal(TimeSpan.FromSeconds(15), smtp.TimeoutEnvio);
+    }
+
+    [Fact]
+    public void Ler_respeita_timeout_de_envio_configurado()
+    {
+        var valores = ValoresValidos();
+        valores["Smtp:TimeoutSegundos"] = "30";
+
+        var smtp = SmtpConfiguracao.Ler(CriarConfiguracao(valores));
+
+        Assert.Equal(TimeSpan.FromSeconds(30), smtp.TimeoutEnvio);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("601")]
+    [InlineData("abc")]
+    public void Ler_falha_quando_timeout_de_envio_e_invalido(string timeout)
+    {
+        var valores = ValoresValidos();
+        valores["Smtp:TimeoutSegundos"] = timeout;
+
+        var erro = Assert.Throws<InvalidOperationException>(
+            () => SmtpConfiguracao.Ler(CriarConfiguracao(valores)));
+
+        Assert.Contains("Smtp:TimeoutSegundos", erro.Message);
+    }
+
     private static Dictionary<string, string?> ValoresValidos() => new()
     {
         ["Smtp:Host"] = "mailpit",
