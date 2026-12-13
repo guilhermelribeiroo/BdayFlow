@@ -191,25 +191,3 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-
-  compose-smoke:
-    name: Smoke do Docker Compose
-    if: github.event_name == 'workflow_dispatch'
-    needs: [backend-unit, backend-integration, frontend, docker]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Subir stack
-        run: docker compose up -d --build --wait --wait-timeout 300
-
-      - name: Validar serviços
-        run: |
-          curl --fail --silent http://localhost:8080/health
-          curl --fail --silent http://localhost:4200/ > /dev/null
-          docker compose ps
-
-      - name: Encerrar stack
-        if: always()
-        run: docker compose down -v

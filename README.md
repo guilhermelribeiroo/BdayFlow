@@ -132,6 +132,8 @@ dotnet test .\backend\tests\BdayFlow.API.Tests\BdayFlow.API.Tests.csproj
 
 > **Pré-requisito para integração e worker:** os projetos `BdayFlow.IntegrationTests` e `BdayFlow.Worker.Tests` utilizam **Testcontainers** e exigem o **Docker em execução** para subir containers temporários de PostgreSQL, RabbitMQ e Mailpit. No GitHub Actions, eles rodam no job separado de integração.
 
+O workflow **Runtime smoke** sobe a stack do `docker-compose` em PRs que alteram Dockerfiles/compose e semanalmente, verificando que as imagens iniciam e que API, Worker e frontend respondem.
+
 ### Frontend
 
 Na pasta `frontend`:
