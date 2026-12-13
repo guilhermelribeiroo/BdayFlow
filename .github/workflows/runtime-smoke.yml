@@ -3,6 +3,7 @@ name: Runtime smoke
 on:
   pull_request:
     paths:
+      - "backend/**/*.csproj"
       - "backend/**/Dockerfile"
       - "frontend/Dockerfile"
       - "frontend/nginx.conf"
@@ -37,6 +38,29 @@ jobs:
           status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/v1/ceps/123)"
           test "$status" = "400"
           docker compose ps
+
+      - name: Validar rotina de aniversariantes ponta a ponta
+        # Cobre API -> outbox -> RabbitMQ -> Worker -> SMTP -> Mailpit. A data é fixa
+        # (ano não bissexto) para provar a regra de 29/02 e para o resultado não depender
+        # do dia em que o job roda.
+        run: |
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --request POST --header 'Content-Type: application/json' \
+            --data '{"data":"2027-02-28"}' \
+            http://localhost:8080/api/v1/rotinas/aniversariantes/execucoes)"
+          test "$status" = "202"
+          for tentativa in $(seq 1 30); do
+            total="$(curl --silent 'http://localhost:8080/api/v1/notificacoes?data=2027-02-28&status=Enviado&tamanhoPagina=100' \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
+            if [ "$total" -ge 1 ]; then
+              curl --silent 'http://localhost:8025/api/v1/messages?limit=100' \
+                | python3 -c 'import json,sys; d=json.load(sys.stdin); destinatarios=[t["Address"] for m in d["messages"] for t in m["To"]]; assert "bruno.bissexto@exemplo.com" in destinatarios, d; print("rotina validada: e-mail de 29/02 entregue no Mailpit")'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "A rotina não gerou notificação enviada em 2027-02-28"
+          exit 1
 
       - name: Mostrar logs em caso de falha
         if: failure()
