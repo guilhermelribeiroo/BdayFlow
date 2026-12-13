@@ -64,5 +64,39 @@ public sealed class ViaCepConsultaCep(HttpClient httpClient) : IConsultaCepExter
         [property: JsonPropertyName("bairro")] string? Bairro,
         [property: JsonPropertyName("localidade")] string? Localidade,
         [property: JsonPropertyName("uf")] string? Uf,
-        [property: JsonPropertyName("erro")] bool? Erro);
+        [property: JsonPropertyName("erro")]
+        [property: JsonConverter(typeof(BooleanoOuTextoConverter))]
+        bool? Erro);
+
+    /// <summary>
+    /// O ViaCEP retorna `"erro": true` em algumas versões e `"erro": "true"`
+    /// na resposta atual para CEP inexistente. Aceita os dois formatos para
+    /// que o caso seja tratado como não encontrado, e não como indisponibilidade.
+    /// </summary>
+    private sealed class BooleanoOuTextoConverter : JsonConverter<bool?>
+    {
+        public override bool? Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options) =>
+            reader.TokenType switch
+            {
+                JsonTokenType.True => true,
+                JsonTokenType.False => false,
+                JsonTokenType.Null => null,
+                JsonTokenType.String when bool.TryParse(reader.GetString(), out var valor) => valor,
+                _ => throw new JsonException("O campo 'erro' deve ser booleano ou texto booleano.")
+            };
+
+        public override void Write(
+            Utf8JsonWriter writer,
+            bool? value,
+            JsonSerializerOptions options)
+        {
+            if (value is null)
+                writer.WriteNullValue();
+            else
+                writer.WriteBooleanValue(value.Value);
+        }
+    }
 }
