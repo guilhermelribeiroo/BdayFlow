@@ -19,9 +19,11 @@ updates:
           - minor
           - patch
     ignore:
-      # Majors de Microsoft.* acompanham a troca de TFM (.NET 10 -> 11)
-      # e devem ser feitos manualmente, junto com a migracao do runtime.
-      - dependency-name: "Microsoft.*"
+      # Majors de NuGet normalmente acompanham migracoes de plataforma
+      # (ex.: RabbitMQ.Client 7, Swashbuckle 11). Minor/patch continuam
+      # automaticos; majors sao feitos manualmente. Alertas de seguranca
+      # continuam disponiveis no Security tab.
+      - dependency-name: "*"
         update-types:
           - version-update:semver-major
 
@@ -38,8 +40,10 @@ updates:
           - minor
           - patch
     ignore:
-      # Major do tema exige revisao visual do design system.
-      - dependency-name: "@primeuix/themes"
+      # Majors do frontend (Angular, PrimeNG, Jest, TypeScript) exigem
+      # migracao guiada; minor/patch continuam automaticos. Alertas de
+      # seguranca continuam disponiveis no Security tab.
+      - dependency-name: "*"
         update-types:
           - version-update:semver-major
 
