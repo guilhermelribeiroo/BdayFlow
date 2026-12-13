@@ -171,7 +171,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configurar Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Buildar imagem ${{ matrix.name }}
         uses: docker/build-push-action@v6
