@@ -62,7 +62,7 @@ jobs:
 
       - name: Publicar resultados dos testes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-unit-${{ matrix.name }}
           path: ${{ runner.temp }}/test-results
@@ -110,7 +110,7 @@ jobs:
 
       - name: Publicar resultados dos testes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-integration-${{ matrix.name }}
           path: ${{ runner.temp }}/test-results
