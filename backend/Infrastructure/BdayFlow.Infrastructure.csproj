@@ -8,6 +8,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <!-- Referência explícita (e não PrivateAssets) para o runtime do Worker receber
+         a mesma versão contra a qual o Infrastructure compila. O Design é design-time
+         e não flui transitivamente; sem isto o Npgsql resolve o Relational para 10.0.15
+         e o Worker falha ao processar a outbox (FileNotFoundException). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
