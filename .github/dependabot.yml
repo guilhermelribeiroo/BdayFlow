@@ -18,6 +18,12 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Majors de Microsoft.* acompanham a troca de TFM (.NET 10 -> 11)
+      # e devem ser feitos manualmente, junto com a migracao do runtime.
+      - dependency-name: "Microsoft.*"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: npm
     directory: /frontend
@@ -31,6 +37,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Major do tema exige revisao visual do design system.
+      - dependency-name: "@primeuix/themes"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: docker
     directory: /backend/API
@@ -39,6 +50,14 @@ updates:
     open-pull-requests-limit: 2
     commit-message:
       prefix: chore
+    ignore:
+      # Imagens de runtime/SDK seguem o TFM; major so numa migracao deliberada.
+      - dependency-name: "dotnet/aspnet"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "dotnet/sdk"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: docker
     directory: /backend/Worker
@@ -47,6 +66,14 @@ updates:
     open-pull-requests-limit: 2
     commit-message:
       prefix: chore
+    ignore:
+      # Imagens de runtime/SDK seguem o TFM; major so numa migracao deliberada.
+      - dependency-name: "dotnet/aspnet"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "dotnet/sdk"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: docker
     directory: /frontend
@@ -55,3 +82,8 @@ updates:
     open-pull-requests-limit: 2
     commit-message:
       prefix: chore
+    ignore:
+      # Node 25 e impar (nao-LTS); major so com uma LTS validada.
+      - dependency-name: "node"
+        update-types:
+          - version-update:semver-major
