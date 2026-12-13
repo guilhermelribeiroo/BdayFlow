@@ -165,7 +165,7 @@ npx ng build --configuration production
 ## O que ficou pendente / melhorias futuras
 
 - **Autenticação e autorização:** proteger endpoints administrativos com JWT/OAuth2.
-- **CI e E2E de frontend:** adicionar pipeline (ex.: GitHub Actions) e testes de navegador com Playwright ou Cypress. Já existe E2E de backend cobrindo o envio do Worker para o Mailpit.
+- **E2E de frontend:** adicionar testes de navegador com Playwright ou Cypress. Já existe CI (build, unitários, integração, Docker e smoke de runtime) e E2E de backend cobrindo a rotina até o Mailpit.
 - **Escala e multicanais:** paginação por cursor, seleção diária em lotes/particionada e abstração de canal para e-mail, SMS e outros meios.
 
 ## Licença
