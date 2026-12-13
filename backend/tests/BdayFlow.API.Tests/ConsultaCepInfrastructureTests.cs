@@ -25,6 +25,7 @@ public sealed class ConsultaCepInfrastructureTests
 
     [Theory]
     [InlineData("""{"erro":true}""")]
+    [InlineData("""{"erro":"true"}""")]
     public async Task ViaCep_retorna_nulo_quando_cep_nao_existe(string corpo)
     {
         var cliente = CriarConsulta(new FakeHttpMessageHandler(_ => RespostaJson(corpo)));
