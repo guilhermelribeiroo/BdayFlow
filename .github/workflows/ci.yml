@@ -174,7 +174,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Buildar imagem ${{ matrix.name }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
